@@ -28,6 +28,7 @@ const INSIGHT_ICON: Record<Insight['kind'], Icon> = {
   minimum: 'arrow-collapse-down',
   mood: 'emoticon-outline',
   mainQuest: 'flag-variant-outline',
+  recall: 'cards-outline',
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });

@@ -180,3 +180,29 @@ export const journal = sqliteTable(
   },
   (t) => [index('journal_day_idx').on(t.day)],
 );
+
+/** Recall deck: spaced-repetition cards made from cleared quests (Feynman explanations, re-solves). */
+export const cards = sqliteTable(
+  'cards',
+  {
+    ...syncColumns,
+    /** 'explain' (recall your explanation) or 'resolve' (redo a built problem without help). */
+    kind: text('kind', { enum: ['explain', 'resolve'] }).notNull(),
+    /** Main Quest it came from, and the quest's title (the prompt). */
+    questId: text('quest_id').notNull().default(''),
+    group: text('group_name').notNull().default(''),
+    prompt: text('prompt').notNull(),
+    /** "Done when" checklist shown on reveal, as JSON. */
+    criteriaJson: text('criteria_json').notNull().default('[]'),
+    explanation: text('explanation').notNull().default(''),
+    example: text('example').notNull().default(''),
+    gap: text('gap').notNull().default(''),
+    interval: integer('interval').notNull().default(0),
+    ease: real('ease').notNull().default(2.5),
+    reps: integer('reps').notNull().default(0),
+    lapses: integer('lapses').notNull().default(0),
+    due: text('due').notNull(),
+  },
+  (t) => [index('cards_due_idx').on(t.due)],
+);
+

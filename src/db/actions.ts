@@ -3,6 +3,11 @@ import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   addDays,
   type BoxResult,
+  type CardKind,
+  firstDue,
+  NEW_CARD,
+  type RecallRating,
+  review,
   dayKey,
   daysToClose,
   evaluateDay,
@@ -27,6 +32,7 @@ import { foregroundMillis, hasUsageAccess } from '@/screen-time';
 
 import { db } from './client';
 import {
+  cards,
   checkins,
   classQuests,
   dayResults,
@@ -136,6 +142,7 @@ export function toEngineHabit(h: HabitRow): Habit {
     masteryName: h.masteryName,
     masteryTitle: h.masteryTitle,
     limit: h.limitSource === 'screen_time',
+    source: h.limitSource,
   };
 }
 
@@ -480,6 +487,72 @@ export async function recordScreenTime(days?: string[]) {
       await db.insert(logs).values({ id: uuidv7(), ...stamps(), habitId: h.id, day, amount: minutes - current });
     }
   }
+}
+
+// ---------- recall deck (spaced repetition) ----------
+
+export type CardRow = typeof cards.$inferSelect;
+export const RECALL_SOURCE = 'recall';
+
+export interface NewCard {
+  kind: CardKind;
+  questId: string;
+  group: string;
+  prompt: string;
+  criteria?: string[];
+  explanation?: string;
+  example?: string;
+  gap?: string;
+}
+
+/** Adds a card to the Recall deck; first review tomorrow (or in 3 days for a re-solve). */
+export async function createCard(c: NewCard) {
+  const today = await todayKey();
+  await db.insert(cards).values({
+    id: uuidv7(),
+    ...stamps(),
+    kind: c.kind,
+    questId: c.questId,
+    group: c.group,
+    prompt: c.prompt,
+    criteriaJson: JSON.stringify(c.criteria ?? []),
+    explanation: (c.explanation ?? '').trim(),
+    example: (c.example ?? '').trim(),
+    gap: (c.gap ?? '').trim(),
+    ...NEW_CARD,
+    due: firstDue(c.kind, today),
+  });
+}
+
+export async function updateCardText(id: string, patch: { explanation?: string; example?: string; gap?: string }) {
+  await db.update(cards).set({ ...patch, ...touched() }).where(eq(cards.id, id));
+}
+
+export async function deleteCard(id: string) {
+  await db.update(cards).set({ deletedAt: new Date(), ...touched() }).where(eq(cards.id, id));
+}
+
+/** Rates a review, reschedules the card, and counts it toward the daily Recall quest. */
+export async function reviewCard(card: CardRow, rating: RecallRating) {
+  const today = await todayKey();
+  const next = review(card, rating, today);
+  await db.update(cards).set({ ...next, ...touched() }).where(eq(cards.id, card.id));
+  await addEvent('recall', card.id, { rating, interval: card.interval, group: card.group });
+  const recallQuest = await db
+    .select({ id: habits.id })
+    .from(habits)
+    .where(and(isNull(habits.deletedAt), eq(habits.limitSource, RECALL_SOURCE)))
+    .limit(1);
+  if (recallQuest[0]) await logProgress(recallQuest[0].id, 1);
+}
+
+/** The daily Recall quest: kept by reviewing cards; each review counts one. */
+export async function addRecallQuest(target = 10) {
+  return addHabit({ name: 'Recall', stat: 'INT', target, unit: 'cards', grade: 'D', schedule: 'daily', minTarget: 3, limitSource: RECALL_SOURCE });
+}
+
+export function cardsQuery() {
+  return db.select().from(cards).where(isNull(cards.deletedAt)).orderBy(asc(cards.due));
 }
 
 // ---------- journal ----------

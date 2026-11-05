@@ -18,15 +18,19 @@ export interface QuestTask {
   target?: number | null;
   count?: number;
   doneDay: DayKey | null;
-  /** "What I learned", written when the quest is cleared. */
+  /** "What I learned", written when the quest is cleared (the Feynman explanation). */
   note?: string;
   link?: string;
+  /** "Done when" checklist: what the quest covers, from an imported study plan. */
+  criteria?: string[];
 }
 
 export interface Chapter {
   title: string;
   /** Real-life reward committed in advance, paid out when the chapter is cleared. */
   bounty?: string;
+  /** Extra chapter (e.g. P2 topics): opens after the others, not needed to finish the quest. */
+  optional?: boolean;
   tasks: QuestTask[];
 }
 
@@ -91,7 +95,7 @@ export function parseMainQuest(json: string): MainQuestData {
     bounty: d.bounty ?? '',
     title: d.title ?? '',
     ...(d.templateId ? { templateId: d.templateId } : {}),
-    chapters: (d.chapters ?? []).map((c) => ({ title: c.title ?? '', bounty: c.bounty ?? '', tasks: c.tasks ?? [] })),
+    chapters: (d.chapters ?? []).map((c) => ({ title: c.title ?? '', bounty: c.bounty ?? '', ...(c.optional ? { optional: true } : {}), tasks: c.tasks ?? [] })),
   };
 }
 
@@ -127,7 +131,12 @@ export function taskOpen(data: MainQuestData, ci: number, ti: number): boolean {
 }
 
 export function isMultiChapter(data: MainQuestData): boolean {
-  return data.chapters.length > 1;
+  return requiredChapters(data).length > 1;
+}
+
+/** Chapters needed to finish the quest (optional ones excluded). */
+export function requiredChapters(data: MainQuestData): Chapter[] {
+  return data.chapters.filter((c) => !c.optional);
 }
 
 /** Item rarity for clearing a chapter's Boss, by the chapter's size. */
@@ -139,8 +148,9 @@ export function chapterRarity(ch: Chapter): Rarity {
 
 /** Item rarity for finishing the whole quest. */
 export function questRarity(data: MainQuestData): Rarity {
-  if (!isMultiChapter(data)) return chainRarity(data.chapters[0]?.tasks.length ?? 0);
-  return data.chapters.length >= 4 ? 'Legendary' : 'Unique';
+  const required = requiredChapters(data);
+  if (required.length <= 1) return chainRarity(required[0]?.tasks.length ?? 0);
+  return required.length >= 4 ? 'Legendary' : 'Unique';
 }
 
 export function questTitle(name: string, data: MainQuestData): string {

@@ -2,6 +2,7 @@
 // each one. The weekly and monthly AI reports only explain these findings; they never
 // compute anything themselves (the pilot showed models get arithmetic wrong).
 import { addDays, type DayKey, daysBetween, weekday } from './day';
+import { type RecallReview, retention } from './recall';
 import { WEEKDAY_NAMES } from './review';
 import type { DayKind, DaySummary } from './types';
 
@@ -28,6 +29,8 @@ export interface AnalysisInput {
   mainQuests: { name: string; doneDays: DayKey[]; remaining: number }[];
   streak: number;
   longestStreak: number;
+  /** Recall deck reviews (spaced repetition), if any. */
+  recall?: RecallReview[];
 }
 
 export interface HabitAnalysis {
@@ -48,7 +51,7 @@ export interface HabitAnalysis {
 }
 
 export interface Insight {
-  kind: 'streak' | 'trend' | 'weekday' | 'time' | 'pair' | 'screen' | 'recovery' | 'minimum' | 'mood' | 'mainQuest';
+  kind: 'streak' | 'trend' | 'weekday' | 'time' | 'pair' | 'screen' | 'recovery' | 'minimum' | 'mood' | 'mainQuest' | 'recall';
   text: string;
   /** Higher = more important; insights are sorted by it. */
   weight: number;
@@ -307,6 +310,18 @@ export function analyze(input: AnalysisInput): Analysis {
     else if (q.remaining > 0) insights.push({ kind: 'mainQuest', text: `${q.name}: no quests cleared in 4 weeks; ${q.remaining} left.`, weight: 5 });
   }
 
+  // Recall: how much survives a week or more, and the topic slipping most.
+  const kept = retention(input.recall ?? [], 5);
+  const longReviews = (input.recall ?? []).filter((r) => r.interval >= 7);
+  if (longReviews.length >= 10) {
+    const rate = longReviews.filter((r) => r.rating !== 'again').length / longReviews.length;
+    insights.push({ kind: 'recall', text: `Recall: you remembered ${pct(rate)} of cards reviewed a week or more after learning them (${longReviews.length} reviews).`, weight: rate < 0.8 ? 6 : 3 });
+  }
+  const slipping = kept.find((k) => k.rate < 0.8);
+  if (slipping) {
+    insights.push({ kind: 'recall', text: `Recall: ${slipping.group} is slipping, ${pct(slipping.rate)} remembered after a week+ (${slipping.reviews} reviews). Explain it again more simply.`, weight: 6 });
+  }
+
   insights.sort((a, b) => b.weight - a.weight);
   return { period: input.period, from, to, overview, habits, pairs, screenTime, recovery, mood, mainQuests, insights };
 }
@@ -328,6 +343,7 @@ const FINDING_LABEL: Record<Insight['kind'], string> = {
   minimum: 'target too high',
   mood: 'mood link',
   mainQuest: 'main quest',
+  recall: 'spaced recall',
 };
 
 /** What the weekly/monthly AI report is written from: findings already computed, phrased per day. */

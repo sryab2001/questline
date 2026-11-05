@@ -33,6 +33,8 @@ export interface Habit {
   bundle?: string;
   masteryName?: string;
   masteryTitle?: string;
+  /** What feeds it automatically: 'screen_time', 'recall', or '' (display-only). */
+  source?: string;
 }
 
 export interface LogEntry {

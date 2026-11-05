@@ -262,7 +262,9 @@ export function computeState({
       for (const t of ch.tasks) if (t.doneDay) pushTo(questPayDays, t.doneDay, { xp: taskXp(t), gold: taskGold(t) });
       if (multi && cleared[ci]) pushTo(chapterClearDays, cleared[ci]!, { id: `mq:${q.id}:${ci}`, rarity: chapterRarity(ch) });
     });
-    if (cleared.length > 0 && cleared.every(Boolean)) questCompleteDay.set(q.id, [...cleared].sort().at(-1)!);
+    // Optional chapters (P2 topics) don't hold back finishing the quest.
+    const needed = cleared.filter((_, ci) => !q.data.chapters[ci].optional);
+    if (needed.length > 0 && needed.every(Boolean)) questCompleteDay.set(q.id, [...needed].sort().at(-1)!);
   }
   const forgesByDay = groupByDay(forges);
 

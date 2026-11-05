@@ -36,6 +36,7 @@ export default function HabitEditor() {
   const [minTarget, setMinTarget] = useState('');
   /** Limit Quest: kept by staying under a daily screen-time limit. */
   const [limit, setLimit] = useState(false);
+  const [source, setSource] = useState('');
   const [access, setAccess] = useState(hasUsageAccess);
 
   // Coming back from the Usage access settings page: check again.
@@ -62,6 +63,7 @@ export default function HabitEditor() {
       setBundle(h.bundle);
       setMinTarget(h.minTarget ? String(h.minTarget) : '');
       setLimit(h.limitSource === 'screen_time');
+      setSource(h.limitSource);
       setLoaded(true);
     });
   }, [id, isNew]);
@@ -105,7 +107,7 @@ export default function HabitEditor() {
       stat,
       target: targetNum,
       unit: limit ? 'min' : simple ? '' : unit.trim(),
-      limitSource: limit ? 'screen_time' : '',
+      limitSource: limit ? 'screen_time' : source === 'screen_time' ? '' : source,
       grade,
       schedule: days === 'daily' ? 'daily' : [...days].sort().join(','),
       cue: cue.trim(),

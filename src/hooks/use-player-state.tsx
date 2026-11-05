@@ -5,6 +5,8 @@ import { AppState } from 'react-native';
 import {
   allocationsQuery,
   checkinsQuery,
+  type CardRow,
+  cardsQuery,
   classQuestsQuery,
   closePendingDays,
   journalQuery,
@@ -36,6 +38,8 @@ import {
   type Habit,
   type MainQuestData,
   type OfferKind,
+  type RecallRating,
+  type RecallReview,
   parseMainQuest,
   parseSurvival,
   type PlayerState,
@@ -138,6 +142,10 @@ export interface PlayerData {
   journal: JournalEntry[];
   /** When each log was written (local hour), for time-of-day patterns. */
   logTimes: { habitId: string; day: string; hour: number }[];
+  /** Recall deck, soonest due first. */
+  cards: CardRow[];
+  /** Every recall review, for retention in the analysis. */
+  recallReviews: RecallReview[];
 }
 
 export interface JournalEntry {
@@ -173,6 +181,7 @@ function useComputePlayer(): PlayerData | null {
   const { data: classRows } = useLiveQuery(classQuestsQuery());
   const { data: routineRows } = useLiveQuery(routinesQuery());
   const { data: journalRows } = useLiveQuery(journalQuery());
+  const { data: cardRows } = useLiveQuery(cardsQuery());
   const now = useNow();
 
   const player = useMemo((): PlayerData | null => {
@@ -309,8 +318,15 @@ function useComputePlayer(): PlayerData | null {
       journal: [...new Map(journalRows.map((j) => [j.day, j])).values()].map((j) => ({ id: j.id, day: j.day, mood: j.mood, energy: j.energy, text: j.text })),
       // Only additions say when a quest was done; corrections (negative logs) don't.
       logTimes: logRows.filter((l) => l.amount > 0).map((l) => ({ habitId: l.habitId, day: l.day, hour: l.createdAt.getHours() })),
+      cards: cardRows,
+      recallReviews: eventRows
+        .filter((e) => e.kind === 'recall' && e.dataJson)
+        .map((e) => {
+          const d = JSON.parse(e.dataJson!) as { rating: RecallRating; interval: number; group: string };
+          return { day: e.day, group: d.group, rating: d.rating, interval: d.interval };
+        }),
     };
-  }, [settingsRows, habitRows, logRows, resultRows, purchaseRows, skillRows, allocationRows, storeRows, checkinRows, eventRows, classRows, routineRows, journalRows, now]);
+  }, [settingsRows, habitRows, logRows, resultRows, purchaseRows, skillRows, allocationRows, storeRows, checkinRows, eventRows, classRows, routineRows, journalRows, cardRows, now]);
 
   return player;
 }

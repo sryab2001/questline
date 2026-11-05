@@ -42,6 +42,7 @@ export const SYNC_TABLES: SyncTable[] = [
   table('events', schema.events),
   table('routines', schema.routines),
   table('journal', schema.journal),
+  table('cards', schema.cards),
 ];
 
 const SKIP = new Set(['dirty']);

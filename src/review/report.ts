@@ -63,3 +63,15 @@ export async function fetchLatestReport(period: AnalysisPeriod = 'week'): Promis
   if (r) cache(period, r);
   return r;
 }
+
+/** Asks the System to check a Feynman explanation (sent only when the player taps the button). */
+export async function checkExplanation(payload: { topic: string; criteria: string[]; explanation: string; example: string }) {
+  const { pb } = await client();
+  try {
+    return await pb.call<{ feedback: string; model: string }>('POST', '/api/questline/feynman', payload, 60_000);
+  } catch (e) {
+    if (e instanceof PbError && e.status === 404) throw new Error('Your server is older than this app. Upgrade it to use the Feynman check.');
+    throw e;
+  }
+}
+

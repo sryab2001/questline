@@ -2,16 +2,17 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FeynmanSheet } from '@/components/feynman-sheet';
 import { ItemLine } from '@/components/overgeared';
 import { ProgressBar } from '@/components/progress-bar';
 import { SysButton } from '@/components/sys-button';
 import { SysText } from '@/components/sys-text';
 import { SystemWindow } from '@/components/system-window';
 import { TASK_ICON } from '@/components/task-icon';
-import { chooseJob, startJobTrial, updateQuestTask } from '@/db/actions';
+import { chooseJob, createCard, startJobTrial, updateQuestTask } from '@/db/actions';
 import { type QuestTask, taskOpen, taskXp } from '@/engine';
 import { type MainQuestRow, type PlayerData, usePlayerState } from '@/hooks/use-player-state';
 import { playEvent, playSound } from '@/sound';
@@ -51,6 +52,15 @@ export default function ClassScreen() {
             style={{ flex: 1 }}
             onPress={() => router.push({ pathname: '/main-quest/[id]', params: { id: 'new' } })}
           />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <SysButton
+            label={player.cards.length ? `RECALL DECK · ${player.cards.length}` : 'RECALL DECK'}
+            variant="ghost"
+            style={{ flex: 1 }}
+            onPress={() => router.push('/recall')}
+          />
+          <SysButton label="IMPORT QUESTS" variant="ghost" style={{ flex: 1 }} onPress={() => router.push('/import-quests')} />
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -143,6 +153,7 @@ const amount = (n: number, unit: string) => `${Math.round(n * 10) / 10}${unit ? 
 function MainQuestCard({ quest, player }: { quest: MainQuestRow; player: PlayerData }) {
   const st = player.state.mainQuests.find((m) => m.id === quest.id);
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [clearing, setClearing] = useState<{ ci: number; ti: number; task: QuestTask } | null>(null);
   if (!st) return null;
   const { data } = quest;
@@ -228,12 +239,30 @@ function MainQuestCard({ quest, player }: { quest: MainQuestRow; player: PlayerD
                           {t.title}
                           {t.target && t.target > 1 ? ` (${t.doneDay ? t.target : (t.count ?? 0)}/${t.target})` : ''}
                         </SysText>
+                        {info === `${ci}.${ti}` && t.criteria?.length ? (
+                          <View style={{ gap: 1, paddingTop: 2 }}>
+                            {t.criteria.map((c) => (
+                              <SysText key={c} variant="caption" style={{ fontSize: 11, lineHeight: 15 }}>
+                                · {c}
+                              </SysText>
+                            ))}
+                          </View>
+                        ) : null}
                         {t.note ? (
                           <SysText variant="caption" style={{ fontSize: 11 }} numberOfLines={2}>
                             “{t.note}”
                           </SysText>
                         ) : null}
                       </View>
+                      {t.criteria?.length ? (
+                        <Pressable
+                          onPress={() => setInfo((v) => (v === `${ci}.${ti}` ? null : `${ci}.${ti}`))}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Done when, for ${t.title}`}>
+                          <MaterialCommunityIcons name="information-outline" size={18} color={colors.textMuted} />
+                        </Pressable>
+                      ) : null}
                       <SysText style={styles.grade}>
                         {t.grade} · {taskXp(t)}
                       </SysText>
@@ -261,13 +290,16 @@ function MainQuestCard({ quest, player }: { quest: MainQuestRow; player: PlayerD
       </View>
       <SysButton label="EDIT" variant="ghost" onPress={() => router.push({ pathname: '/main-quest/[id]', params: { id: quest.id } })} />
       {clearing ? (
-        <ClearSheet
+        <FeynmanSheet
           task={clearing.task}
           onClose={() => setClearing(null)}
-          onSave={async (note) => {
-            const { ci, ti } = clearing;
+          onSave={async ({ note, card }) => {
+            const { ci, ti, task } = clearing;
             setClearing(null);
             await updateQuestTask(quest.id, quest.name, data, ci, ti, 'advance', note);
+            if (card) {
+              await createCard({ kind: card.kind, questId: quest.id, group: quest.name, prompt: task.title, criteria: task.criteria, explanation: card.explanation, example: card.example, gap: card.gap });
+            }
             const chapterDone = data.chapters[ci].tasks.every((o, j) => j === ti || o.doneDay);
             if (chapterDone) playEvent('boss');
             else playSound('quest');
@@ -276,35 +308,6 @@ function MainQuestCard({ quest, player }: { quest: MainQuestRow; player: PlayerD
         />
       ) : null}
     </SystemWindow>
-  );
-}
-
-/** Clearing a quest: optionally write down what you learned (recall makes it stick). */
-function ClearSheet({ task, onClose, onSave }: { task: QuestTask; onClose: () => void; onSave: (note: string) => void }) {
-  const [note, setNote] = useState('');
-  return (
-    <Modal transparent animationType="fade" visible onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.backdrop}>
-        <SystemWindow title={task.boss ? 'BOSS DEFEATED' : 'QUEST CLEARED'} variant={task.boss ? 'gold' : 'epic'} pulse>
-          <SysText style={styles.questName}>{task.title}</SysText>
-          <SysText variant="caption" style={{ textAlign: 'center' }}>
-            +{taskXp(task)} EXP. In one line, what did you learn or build? (optional)
-          </SysText>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder="Embeddings map meaning to distance…"
-            placeholderTextColor={colors.textDone}
-            style={styles.input}
-            multiline
-            autoFocus
-            accessibilityLabel="What you learned"
-          />
-          <SysButton label="CLEAR QUEST" variant={task.boss ? 'gold' : 'primary'} onPress={() => onSave(note)} />
-          <SysButton label="CANCEL" variant="ghost" onPress={onClose} />
-        </SystemWindow>
-      </View>
-    </Modal>
   );
 }
 
@@ -324,17 +327,4 @@ const styles = StyleSheet.create({
   grade: { fontFamily: fonts.display, fontSize: 12, color: colors.epic },
   bounty: { fontSize: 12, color: colors.gold },
   reward: { gap: 4, borderTopWidth: 1, borderTopColor: '#2c2650', paddingTop: 10 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(2,4,9,0.88)', justifyContent: 'center', padding: 20 },
-  input: {
-    minHeight: 64,
-    borderWidth: 1,
-    borderColor: colors.borderMuted,
-    backgroundColor: colors.panelRow,
-    color: colors.text,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontFamily: fonts.body,
-    fontSize: 15,
-    textAlignVertical: 'top',
-  },
 });

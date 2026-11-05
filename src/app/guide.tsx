@@ -76,6 +76,16 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: 'LEARNING: EXPLAIN & RECALL',
+    body: [
+      'Clearing a Learn or Practice quest in a Main Quest asks you to explain it in plain words, with one example and where you got stuck (the Feynman technique). If you cannot explain it simply, the gap is what to go back to. The "done when" list (the ⓘ on a quest) is what a good explanation covers.',
+      '"Check with the System" sends that explanation to the AI on your server, only when you tap it, and returns what is right, what is missing, what is wrong, and one interview-style follow-up question.',
+      'Each explanation becomes a card in the Recall deck (Class → Recall deck). Cards come back just before you would forget them: tomorrow, then in 3 days, then further apart each time you remember (spaced repetition). Recall first, then reveal your notes and rate honestly: Again brings it back tomorrow. Built work becomes a "re-solve it without help" card in 3 days.',
+      'A daily Recall quest can fill itself as you review. The Hunter Analysis shows how much you still remember a week or more later, and which topic is slipping.',
+      'Import quests (Class tab) reads a quest file, for example a study plan turned into Main Quests, and lets you accept them wave by wave. The file stays on the phone; a chapter marked optional doesn’t block finishing the quest.',
+    ],
+  },
+  {
     title: 'JOURNAL',
     body: [
       'An optional page for a few lines a day and how you felt (mood and energy). No streak, no reminders: skip it whenever you like. Writing things down helps some people think; the ratings show which habits lift your mood.',

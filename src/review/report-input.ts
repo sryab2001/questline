@@ -24,11 +24,13 @@ export function buildAnalysis(player: PlayerData, period: AnalysisPeriod): Analy
     logTimes: player.logTimes,
     journal: player.journal.map((j) => ({ day: j.day, mood: j.mood || null, energy: j.energy || null })),
     mainQuests: player.mainQuests.map((q) => {
-      const tasks = q.data.chapters.flatMap((c) => c.tasks);
+      // Optional chapters don't count toward what's left.
+      const tasks = q.data.chapters.filter((c) => !c.optional).flatMap((c) => c.tasks);
       return { name: q.name, doneDays: tasks.filter((t) => t.doneDay).map((t) => t.doneDay!), remaining: tasks.filter((t) => !t.doneDay).length };
     }),
     streak: state.streak,
     longestStreak: state.record.longestStreak,
+    recall: player.recallReviews,
   });
 }
 

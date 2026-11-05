@@ -14,6 +14,17 @@ routerAdd(
   $apis.requireAuth('users'),
 );
 
+// Feynman check for one explanation; sent only when the player taps the button.
+routerAdd(
+  'POST',
+  '/api/questline/feynman',
+  (e) => {
+    const report = require(`${__hooks}/questline_report.js`);
+    return e.json(200, report.checkExplanation(e.auth.id, e.requestInfo().body));
+  },
+  $apis.requireAuth('users'),
+);
+
 // Sundays 13:30 UTC (19:00 in India). Override with QUESTLINE_REPORT_CRON.
 cronAdd('questline_weekly_report', $os.getenv('QUESTLINE_REPORT_CRON') || '30 13 * * 0', () => {
   const report = require(`${__hooks}/questline_report.js`);

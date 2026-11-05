@@ -50,8 +50,12 @@ export default function QuestsScreen() {
   const dungeon = readDungeon();
   const reviewPending = player.habits.length > 0 && reviewDue(player.today) && !player.reviews.some((r) => r.week === reviewWeek(player.today));
   const openGoal = state.today.goals.find((g) => g.habitId === openId) ?? null;
+  const recallIds = new Set(player.habits.filter((h) => h.source === 'recall').map((h) => h.id));
+  const dueCards = player.cards.filter((c) => c.due <= player.today).length;
 
   const onPressGoal = async (g: GoalProgress) => {
+    // The Recall quest fills itself from reviews: open the deck instead of a counter.
+    if (recallIds.has(g.habitId)) return router.push('/recall');
     if (!isSimple(g)) return setOpenId(g.habitId);
     await logProgress(g.habitId, g.done ? -g.progress : g.target - g.progress);
     (g.done
@@ -244,6 +248,20 @@ export default function QuestsScreen() {
             </SysText>
             <SysButton label="REVIEW THE WEEK" variant="gold" onPress={() => router.push('/review')} />
           </SystemWindow>
+        ) : null}
+
+        {dueCards > 0 ? (
+          <Pressable onPress={() => router.push('/recall')} accessibilityRole="button" accessibilityLabel={`Recall: ${dueCards} cards due`}>
+            <SystemWindow title={`RECALL · ${dueCards} DUE`} variant="epic">
+              <View style={styles.routineRow}>
+                <MaterialCommunityIcons name="cards-outline" size={22} color={colors.epic} />
+                <SysText style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.text }}>
+                  {dueCards === 1 ? 'One card is' : `${dueCards} cards are`} about to slip. A few minutes keeps them.
+                </SysText>
+                <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+              </View>
+            </SystemWindow>
+          </Pressable>
         ) : null}
 
         {player.routines.length > 0 ? (

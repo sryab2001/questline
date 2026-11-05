@@ -211,4 +211,19 @@ describe('server weekly report hook', () => {
     expect(db.reports).toHaveLength(1);
     expect(db.reports[0].data).toMatchObject({ period: 'month', through: '2026-10-25' });
   });
+
+  it('checks a Feynman explanation against its checklist', () => {
+    reply = 'CORRECT: Right idea. MISSING: time vs space. SCORE: 3/5';
+    const r = report.checkExplanation('u1', {
+      topic: 'Big-O',
+      criteria: ['Drop constants', 'Time vs space'],
+      explanation: 'Big-O describes how runtime grows with input size, ignoring constants.',
+      example: 'Two nested loops over n items are O(n^2).',
+    });
+    expect(r).toEqual({ feedback: 'CORRECT: Right idea. MISSING: time vs space. SCORE: 3/5', model: 'llama-3.3-70b-versatile' });
+    expect(sentPrompt()).toMatch(/Feynman-technique explanation/);
+    expect(sentData()).toMatchObject({ topic: 'Big-O', doneWhen: ['Drop constants', 'Time vs space'] });
+    expect(() => report.checkExplanation('u1', { topic: 'Big-O', explanation: 'short' })).toThrow(/few sentences/);
+    expect(db.reports).toHaveLength(0);
+  });
 });

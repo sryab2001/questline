@@ -155,6 +155,19 @@ const PROMPTS = {
       'MAIN QUEST: pace and finish estimate per quest in mainQuests; omit the heading if mainQuests is empty.',
     ])
     .join('\n'),
+  // Feynman check: a tutor reading the player's plain-words explanation of one topic.
+  feynman: [
+    'You are a strict but kind tutor checking a Feynman-technique explanation for a software engineer preparing for interviews.',
+    'You get the topic, its "done when" checklist (what the explanation must cover), the explanation, and an example.',
+    'Write under 140 words, plain text, these headings on their own lines:',
+    'CORRECT: what is right, in one line.',
+    'MISSING: checklist points not covered, as short items (or "nothing").',
+    'WRONG: factual mistakes, with the correction (or "nothing").',
+    'SIMPLER: one sentence that would make the explanation clearer.',
+    'TEST: one interview-style follow-up question to check real understanding.',
+    'SCORE: n/5 for how well an interviewer would accept this explanation.',
+    'Judge only what is written; do not invent requirements beyond the checklist. No emojis.',
+  ].join('\n'),
   // When the app hasn't sent its analysis yet: the older, simpler weekly summary.
   legacy: [
     'You are "the System" from a Solo Leveling-style habit app called Questline. Write the player\'s weekly report.',
@@ -321,7 +334,23 @@ function generateScheduled(period) {
   });
 }
 
+/** Checks one Feynman explanation (the app's "Check with the System" button). */
+function checkExplanation(userId, body) {
+  const topic = body && typeof body.topic === 'string' ? body.topic.slice(0, 300) : '';
+  const explanation = body && typeof body.explanation === 'string' ? body.explanation.slice(0, 6000) : '';
+  if (!topic || explanation.trim().length < 20) throw new BadRequestError('Write a few sentences of explanation first.');
+  const data = {
+    topic: topic,
+    doneWhen: Array.isArray(body.criteria) ? body.criteria.slice(0, 30).map((c) => String(c).slice(0, 300)) : [],
+    explanation: explanation,
+    example: typeof body.example === 'string' ? body.example.slice(0, 3000) : '',
+  };
+  const r = writeReport(data, 'feynman');
+  return { feedback: r.text, model: r.model };
+}
+
 module.exports = {
+  checkExplanation: checkExplanation,
   summarize: summarize,
   generateFor: generateFor,
   generateWeekly: function () {

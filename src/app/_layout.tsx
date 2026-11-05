@@ -78,6 +78,8 @@ function WorldRoot() {
         <Stack.Screen name="review" />
         <Stack.Screen name="analysis" />
         <Stack.Screen name="journal" />
+        <Stack.Screen name="recall" />
+        <Stack.Screen name="import-quests" />
         <Stack.Screen name="awakening" options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack>
     </PlayerProvider>
