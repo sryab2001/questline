@@ -208,6 +208,7 @@ function MainQuestCard({ quest, player }: { quest: MainQuestRow; player: PlayerD
               />
               <SysText style={[styles.chapterTitle, !cs.unlocked && { color: colors.textDone }]} numberOfLines={1}>
                 CH.{ci + 1} {ch.title}
+                {ch.optional ? ' · OPTIONAL' : ''}
               </SysText>
               <SysText variant="caption" style={{ fontSize: 12 }}>
                 {cs.cleared ? 'cleared' : `${cs.done}/${cs.total}`}

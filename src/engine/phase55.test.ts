@@ -180,7 +180,17 @@ describe('Main Quests', () => {
     expect(s.achievements.find((a) => a.id === 'path_walker')!.unlockedDay).toBe('2026-10-08');
   });
 
-  it('open chapters in order and the Boss last', () => {
+  it('finish without the optional chapter, which stays out of the progress count', () => {
+    const withExtra: MainQuestData = {
+      ...data,
+      chapters: [...data.chapters, { title: 'Beyond the core', bounty: '', optional: true, tasks: [{ title: 'Tries', type: 'learn', grade: 'D', target: null, count: 0, doneDay: null }] }],
+    };
+    const s = run([], [], '2026-10-20', { mainQuests: [{ id: 'gen', name: 'Learn GenAI', data: withExtra }] });
+    expect(s.mainQuests[0]).toMatchObject({ complete: true, completedDay: '2026-10-08', done: 5, total: 5 });
+    expect(s.mainQuests[0].chapters.at(-1)).toMatchObject({ optional: true, unlocked: true, cleared: false });
+  });
+
+    it('open chapters in order and the Boss last', () => {
     const fresh: MainQuestData = {
       ...data,
       chapters: data.chapters.map((c) => ({ ...c, tasks: c.tasks.map((t) => ({ ...t, doneDay: null })) })),

@@ -874,6 +874,7 @@ export function computeState({
       const clearedDay = chapterClearedDay(ch);
       return {
         title: ch.title,
+        optional: !!ch.optional,
         done: ch.tasks.filter((t) => t.doneDay).length,
         total: ch.tasks.length,
         cleared: !!clearedDay,
@@ -887,8 +888,9 @@ export function computeState({
       name: q.name,
       chapters,
       current,
-      done: chapters.reduce((sum, c) => sum + c.done, 0),
-      total: chapters.reduce((sum, c) => sum + c.total, 0),
+      // Optional chapters don't count toward the quest's progress.
+      done: chapters.reduce((sum, c) => sum + (c.optional ? 0 : c.done), 0),
+      total: chapters.reduce((sum, c) => sum + (c.optional ? 0 : c.total), 0),
       complete: questCompleteDay.has(q.id),
       completedDay: questCompleteDay.get(q.id) ?? null,
       reward: makeItem(`mq:${q.id}`, questRarity(q.data)),

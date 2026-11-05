@@ -541,7 +541,7 @@ export async function reviewCard(card: CardRow, rating: RecallRating) {
   const recallQuest = await db
     .select({ id: habits.id })
     .from(habits)
-    .where(and(isNull(habits.deletedAt), eq(habits.limitSource, RECALL_SOURCE)))
+    .where(and(isNull(habits.deletedAt), eq(habits.archived, false), eq(habits.limitSource, RECALL_SOURCE)))
     .limit(1);
   if (recallQuest[0]) await logProgress(recallQuest[0].id, 1);
 }

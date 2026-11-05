@@ -29,7 +29,8 @@ export function FeynmanSheet({ task, onClose, onSave }: { task: QuestTask; onClo
   const [explanation, setExplanation] = useState('');
   const [example, setExample] = useState('');
   const [gap, setGap] = useState('');
-  const [toRecall, setToRecall] = useState(true);
+  // A Boss (a mock round, a project) is rarely worth a card; the player can still opt in.
+  const [toRecall, setToRecall] = useState(!task.boss);
   const [checking, setChecking] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +132,7 @@ export function FeynmanSheet({ task, onClose, onSave }: { task: QuestTask; onClo
   );
 }
 
-function Field({ label, value, onChange, placeholder, big }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; big?: boolean }) {
+function Field({ label, value, onChange, placeholder, big, max = 4000 }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; big?: boolean; max?: number }) {
   return (
     <View style={{ gap: 4 }}>
       <SysText variant="label" style={{ fontSize: 11 }}>
@@ -141,6 +142,7 @@ function Field({ label, value, onChange, placeholder, big }: { label: string; va
         value={value}
         onChangeText={onChange}
         multiline
+        maxLength={max}
         placeholder={placeholder}
         placeholderTextColor={colors.textDone}
         style={[styles.input, big && { minHeight: 110 }]}
