@@ -45,7 +45,8 @@ function task(raw: unknown): QuestTask | null {
     count: 0,
     doneDay: null,
     ...(criteria.length ? { criteria } : {}),
-    ...(str(t.link) ? { link: str(t.link) } : {}),
+    // Web links only: a quest file must not open other apps or schemes.
+    ...(/^https?:\/\/\S+$/i.test(str(t.link)) ? { link: str(t.link) } : {}),
   };
 }
 
@@ -75,6 +76,12 @@ function habit(raw: unknown): TemplateHabit | null {
     schedule: typeof h.schedule === 'string' && /^(daily|[0-6](,[0-6])*)$/.test(h.schedule) ? h.schedule : 'daily',
     minTarget: typeof h.minTarget === 'number' && h.minTarget > 0 && h.minTarget < target ? h.minTarget : null,
   };
+}
+
+/** "neetcode.io" from a study link, for showing it on a quest. */
+export function linkHost(url: string): string {
+  const m = /^https?:\/\/(?:www\.)?([^/?#]+)/i.exec(url);
+  return m ? m[1] : url;
 }
 
 /** Reads a quest pack file. Returns the cleaned pack, or a reason it can't be used. */

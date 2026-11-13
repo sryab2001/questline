@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeynmanSheet } from '@/components/feynman-sheet';
@@ -255,6 +255,15 @@ function MainQuestCard({ quest, player }: { quest: MainQuestRow; player: PlayerD
                           </SysText>
                         ) : null}
                       </View>
+                      {t.link ? (
+                        <Pressable
+                          onPress={() => Linking.openURL(t.link!).catch(() => {})}
+                          hitSlop={10}
+                          accessibilityRole="link"
+                          accessibilityLabel={`Study material for ${t.title}`}>
+                          <MaterialCommunityIcons name="book-open-variant" size={18} color={colors.textMuted} />
+                        </Pressable>
+                      ) : null}
                       {t.criteria?.length ? (
                         <Pressable
                           onPress={() => setInfo((v) => (v === `${ci}.${ti}` ? null : `${ci}.${ti}`))}

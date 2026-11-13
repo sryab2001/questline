@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { taskXp, type QuestTask } from '@/engine';
+import { linkHost, taskXp, type QuestTask } from '@/engine';
 import { checkExplanation } from '@/review/report';
 import { useSyncStatus } from '@/sync/status';
 import { colors, fonts } from '@/theme';
@@ -66,6 +66,13 @@ export function FeynmanSheet({ task, onClose, onSave }: { task: QuestTask; onClo
             <SysText variant="caption" style={{ textAlign: 'center' }}>
               +{taskXp(task)} EXP
             </SysText>
+
+            {task.link ? (
+              <Pressable onPress={() => Linking.openURL(task.link!).catch(() => {})} accessibilityRole="link" style={styles.toggle}>
+                <MaterialCommunityIcons name="book-open-variant" size={18} color={colors.cyan} />
+                <SysText style={{ flex: 1, fontSize: 12, color: colors.cyan }}>Study from {linkHost(task.link)}</SysText>
+              </Pressable>
+            ) : null}
 
             {criteria.length ? (
               <View style={styles.criteria}>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { currentChapter, isMultiChapter, questRarity } from './main-quests';
-import { parsePack, questFromPack } from './quest-pack';
+import { linkHost, parsePack, questFromPack } from './quest-pack';
 import { computeState } from './state';
 
 const pack = {
@@ -43,6 +43,21 @@ describe('quest packs', () => {
     expect(q.chapters[0].tasks[0].criteria).toEqual(['Drop constants', 'Time vs space']);
     expect(q.chapters[2]).toMatchObject({ optional: true, tasks: [{ title: 'Tries', type: 'learn', grade: 'D' }] });
     expect(q.habit).toMatchObject({ name: 'NeetCode problem', target: 1, schedule: 'daily', minTarget: null });
+  });
+
+  it('keeps web study links only', () => {
+    const r = parsePack(
+      JSON.stringify({
+        format: 'questline-quests',
+        version: 1,
+        quests: [{ name: 'Q', chapters: [{ title: 'C', tasks: [{ title: 'a', link: 'https://neetcode.io/practice' }, { title: 'b', link: 'intent://evil' }] }] }],
+      }),
+    );
+    if ('error' in r) throw new Error(r.error);
+    const [a, b] = r.pack.quests[0].chapters[0].tasks;
+    expect(a.link).toBe('https://neetcode.io/practice');
+    expect(b.link).toBeUndefined();
+    expect(linkHost('https://www.hellointerview.com/learn/x')).toBe('hellointerview.com');
   });
 
   it('explains files it cannot use', () => {
