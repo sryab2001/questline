@@ -16,8 +16,8 @@ export function TimeInput({ label, value, onChange }: { label: string; value: st
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${label}`}
       hitSlop={4}
-      style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.cardPressed : c.accentSoft })}>
-      <MaterialCommunityIcons name={icon} size={18} color={c.accent} />
+      style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill, opacity: pressed ? 0.6 : 1 })}>
+      <MaterialCommunityIcons name={icon} size={18} color={c.text} />
     </Pressable>
   );
   const time = new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -28,7 +28,7 @@ export function TimeInput({ label, value, onChange }: { label: string; value: st
         {btn('chevron-up', 60, 'Hour later')}
         {btn('chevron-down', -60, 'Hour earlier')}
       </View>
-      <View style={{ minWidth: 86, paddingVertical: 8, borderRadius: radius.control, backgroundColor: c.bg, alignItems: 'center' }}>
+      <View style={{ minWidth: 86, paddingVertical: 8, borderRadius: radius.control, backgroundColor: c.fill, alignItems: 'center' }}>
         <T variant="heading" accessibilityLabel={`${label}: ${time}`}>
           {time}
         </T>

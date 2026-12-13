@@ -1,7 +1,7 @@
 // Which reminders to schedule next. Android can't skip a repeating alarm once a goal
 // is met, so the app schedules one-off reminders for the next few days and replans
 // after every check, edit and app start.
-import type { DayKey } from './day';
+import { addDays, type DayKey, daysBetween } from './day';
 import { type Check, type Item, minutesOf, scheduledOn, weekStart } from './tracker';
 
 export interface PlannedReminder {
@@ -13,7 +13,7 @@ export interface PlannedReminder {
 
 export interface PlanInput {
   items: Item[];
-  /** Each item's checks for the current week (enough for today's and the week's progress). */
+  /** Each item's checks for the current week (enough for today's and the week's progress), plus every check of "time since" items. */
   checks: Check[];
   now: Date;
   /** Day key of an instant (reset hour applied). */
@@ -34,13 +34,39 @@ const clock = (ms: number) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+/** A "do it regularly" item: one reminder a day at its time, from the day it falls due until it's logged. */
+function sinceReminders(item: Item, checks: Check[], now: Date, dayOf: (d: Date) => DayKey, horizonDays: number): PlannedReminder[] {
+  if (item.aim !== 'do' || item.target <= 0) return [];
+  const days = checks.filter((c) => c.itemId === item.id).map((c) => c.day);
+  if (!days.length) return [];
+  const last = days.reduce((m, d) => (d > m ? d : m));
+  const due = addDays(last, item.target);
+  const time = minutesOf(item.reminders.times?.[0] ?? '09:00');
+  const out: PlannedReminder[] = [];
+  for (let i = 0; i < horizonDays; i++) {
+    const base = new Date(now);
+    base.setDate(base.getDate() + i);
+    const when = at(base, time);
+    const day = dayOf(when);
+    if (when.getTime() <= now.getTime() || day < due) continue;
+    const n = daysBetween(last, day);
+    out.push({ itemId: item.id, at: when.getTime(), title: item.name, body: [item.note, `${n} days since the last one`].filter(Boolean).join(' · ') });
+  }
+  return out;
+}
+
 export function planReminders({ items, checks, now, dayOf, horizonDays = 4, cap = 400 }: PlanInput): PlannedReminder[] {
   const nowMs = now.getTime();
   const today = dayOf(now);
   const out: PlannedReminder[] = [];
 
   for (const item of items) {
-    if (item.archived || item.kind !== 'count') continue;
+    if (item.archived) continue;
+    if (item.kind === 'since') {
+      out.push(...sinceReminders(item, checks, now, dayOf, horizonDays));
+      continue;
+    }
+    if (item.kind !== 'count') continue;
     const r = item.reminders;
     const mine = checks.filter((c) => c.itemId === item.id);
     const progressOn = (day: DayKey) =>

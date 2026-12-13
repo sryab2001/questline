@@ -1,98 +1,195 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import type { TrackedItem } from '@/data/tracker';
 import { check, undoLastCheck } from '@/db/actions';
-import { type DayKey, scheduledOn } from '@/engine';
-import { radius, useColors } from '@/theme';
-import { Bar, T } from '@/ui';
+import { type DayKey, daysText, scheduledOn } from '@/engine';
+import { useColors } from '@/theme';
+import { IconBadge, Ring, T } from '@/ui';
 
-export const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+import { ago, clock, colorOf, fmtDay, iconOf } from './item-look';
 
-/** One item on a list page: name, progress, last check, and a big check button. */
-export function ItemRow({ t, today }: { t: TrackedItem; today: DayKey }) {
+export { clock } from './item-look';
+
+const tap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
+/** One item on a list page: icon, name, a line of detail, and a ring you tap. */
+export function ItemRow({ t, today, now }: { t: TrackedItem; today: DayKey; now: Date }) {
   const c = useColors();
   const { item, summary: s } = t;
-  const due = scheduledOn(item, today);
-  const limit = item.kind === 'limit';
-  const progressText = limit
-    ? `${s.today} / ${item.target} min`
-    : item.target > 1 || item.period === 'week'
-      ? `${s.progress}/${item.target}${item.period === 'week' ? ' this week' : ''}`
-      : '';
-  const sub = [
-    item.note,
-    !limit && s.lastAt && s.today ? `last ${clock(s.lastAt)}` : '',
-    s.streaks.current > 1 ? `${s.streaks.current}-${s.streaks.unit} streak` : '',
-    !due ? 'not today' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const over = limit && s.today > item.target;
+  const color = colorOf(item, c);
+  const due = item.kind === 'count' ? scheduledOn(item, today) : true;
+  const open = () => router.push({ pathname: '/item/[id]', params: { id: item.id } });
 
-  const onCheck = async () => {
-    await check(item.id);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-  };
-  const onUndo = async () => {
-    if (await undoLastCheck(item.id)) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-  };
+  let detail: (string | { text: string; color: string })[] = [];
+  let ring: { progress: number; color: string; inner: React.ReactNode; label: string; onPress: () => void; onLongPress?: () => void };
+
+  if (item.kind === 'since' && t.since) {
+    const st = t.since;
+    const avoid = item.aim === 'avoid';
+    detail = [
+      st.last ? `Last ${fmtDay(st.last)}` : 'Not logged yet',
+      st.overdue
+        ? { text: `${-st.dueIn!} ${-st.dueIn! === 1 ? 'day' : 'days'} overdue`, color: c.warn }
+        : avoid
+          ? st.record.length > st.run.length
+            ? `Record ${daysText(st.record.length)}`
+            : st.last
+              ? 'Your record'
+              : ''
+          : st.dueIn !== null
+            ? st.dueIn === 0
+              ? { text: 'Due today', color: c.warn }
+              : `Due in ${daysText(st.dueIn)}`
+            : st.usualGap
+              ? `Usually every ${st.usualGap} days`
+              : '',
+    ];
+    const logToday = async () => {
+      await check(item.id);
+      success();
+    };
+    ring = {
+      progress: st.last || avoid ? st.progress : 0,
+      color: st.overdue ? c.warn : color,
+      label: avoid ? `Log ${item.name} today; resets the count` : `Log ${item.name} today`,
+      inner: (
+        <View style={{ alignItems: 'center' }}>
+          <T variant="label" style={{ fontSize: st.days > 999 ? 12 : 15, lineHeight: 17 }}>
+            {st.last || avoid ? st.days : '–'}
+          </T>
+          <T variant="small" style={{ fontSize: 9, lineHeight: 10 }}>
+            {st.days === 1 ? 'day' : 'days'}
+          </T>
+        </View>
+      ),
+      onPress: () => {
+        if (st.last === today) {
+          Alert.alert(`${item.name} is logged for today`, 'Open it to change the date or remove it.', [
+            { text: 'OK', style: 'cancel' },
+            { text: 'Open', onPress: open },
+          ]);
+          return;
+        }
+        if (avoid && st.days > 0) {
+          Alert.alert(`Log ${item.name} today?`, `This ends your run of ${daysText(st.days).toLowerCase()}.`, [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Log it', style: 'destructive', onPress: logToday },
+          ]);
+          return;
+        }
+        logToday();
+      },
+      onLongPress: open,
+    };
+  } else if (item.kind === 'topics' && t.topicStats) {
+    const st = t.topicStats;
+    detail = [
+      st.total ? `${st.done} of ${st.total} topics` : 'No topics yet',
+      s.lastAt ? `studied ${ago(s.lastAt, now.getTime())}` : '',
+      st.toReview ? { text: `${st.toReview} to review`, color: c.warn } : '',
+    ];
+    ring = {
+      progress: st.total ? st.done / st.total : 0,
+      color,
+      label: `Open ${item.name}`,
+      inner: (
+        <T variant="small" color={c.text} style={{ fontSize: 11 }}>
+          {st.total ? `${Math.round((st.done / st.total) * 100)}%` : '0%'}
+        </T>
+      ),
+      onPress: open,
+    };
+  } else if (item.kind === 'limit') {
+    const over = s.today > item.target;
+    detail = [over ? { text: `${s.today - item.target} min over`, color: c.danger } : `${s.today} of ${item.target} min today`];
+    ring = {
+      progress: s.today / item.target,
+      color: over ? c.danger : color,
+      label: `${item.name}: ${s.today} of ${item.target} minutes`,
+      inner: <MaterialCommunityIcons name="cellphone" size={18} color={over ? c.danger : c.muted} />,
+      onPress: open,
+    };
+  } else {
+    const multi = item.target > 1 || item.period === 'week';
+    detail = [
+      item.note,
+      multi ? `${s.progress} of ${item.target}${item.period === 'week' ? ' this week' : ''}` : s.goalMet ? 'Done' : '',
+      s.lastAt && s.today ? clock(s.lastAt) : '',
+      s.streaks.current > 1 ? `${s.streaks.current}-${s.streaks.unit} streak` : '',
+      !due ? 'Not today' : '',
+    ];
+    ring = {
+      progress: s.progress / item.target,
+      color,
+      label: s.goalMet ? `${item.name} done; tap to log another` : `Check ${item.name}`,
+      inner: s.goalMet ? (
+        <MaterialCommunityIcons name="check" size={20} color={color} />
+      ) : (
+        <MaterialCommunityIcons name="plus" size={20} color={c.text} />
+      ),
+      onPress: async () => {
+        await check(item.id);
+        if (s.progress + 1 === item.target) success();
+        else tap();
+      },
+      onLongPress: async () => {
+        if (await undoLastCheck(item.id)) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      },
+    };
+  }
+
+  const parts = detail.filter(Boolean);
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderRadius: radius.card, opacity: due ? 1 : 0.6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderRadius: 18, opacity: due ? 1 : 0.55 }}>
       <Pressable
-        onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
+        onPress={open}
         accessibilityRole="button"
         accessibilityHint="Opens details and history"
-        style={({ pressed }) => ({ flex: 1, paddingVertical: 14, paddingLeft: 16, paddingRight: 8, gap: 6, borderRadius: radius.card, backgroundColor: pressed ? c.cardPressed : 'transparent' })}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <T variant="heading" style={{ flex: 1, color: s.goalMet && !limit ? c.muted : c.text }} numberOfLines={1}>
+        style={({ pressed }) => ({
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          paddingVertical: 14,
+          paddingLeft: 14,
+          paddingRight: 6,
+          borderRadius: 18,
+          backgroundColor: pressed ? c.cardPressed : 'transparent',
+        })}>
+        <IconBadge icon={iconOf(item)} color={color} size={38} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="label" numberOfLines={1}>
             {item.name}
           </T>
-          {progressText ? (
-            <T variant="label" style={{ color: over ? c.danger : s.goalMet ? c.done : c.muted }}>
-              {progressText}
+          {parts.length ? (
+            <T variant="caption" numberOfLines={1}>
+              {parts.map((p, i) => (
+                <T key={i} variant="caption" color={typeof p === 'string' ? undefined : p.color}>
+                  {i ? ' · ' : ''}
+                  {typeof p === 'string' ? p : p.text}
+                </T>
+              ))}
             </T>
           ) : null}
         </View>
-        {sub ? (
-          <T variant="caption" numberOfLines={1}>
-            {sub}
-          </T>
-        ) : null}
-        {item.target > 1 && !limit ? <Bar value={s.progress / item.target} color={s.goalMet ? c.done : c.accent} /> : null}
-        {limit ? <Bar value={s.today / item.target} color={over ? c.danger : c.done} /> : null}
       </Pressable>
-      {limit ? (
-        <View style={{ width: 64, alignItems: 'center' }}>
-          <MaterialCommunityIcons name="cellphone" size={24} color={over ? c.danger : c.faint} />
-        </View>
-      ) : (
-        <Pressable
-          onPress={onCheck}
-          onLongPress={onUndo}
-          delayLongPress={400}
-          accessibilityRole="button"
-          accessibilityLabel={`Check ${item.name}`}
-          accessibilityHint="Long-press to undo the last check today"
-          style={({ pressed }) => ({ width: 64, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: s.goalMet ? c.done : c.accentSoft,
-              borderWidth: s.goalMet ? 0 : 2,
-              borderColor: c.accent,
-            }}>
-            <MaterialCommunityIcons name={s.goalMet ? 'check-bold' : item.target > 1 ? 'plus' : 'check'} size={22} color={s.goalMet ? c.card : c.accent} />
-          </View>
-        </Pressable>
-      )}
+      <Pressable
+        onPress={ring.onPress}
+        onLongPress={ring.onLongPress}
+        delayLongPress={400}
+        accessibilityRole="button"
+        accessibilityLabel={ring.label}
+        accessibilityHint={item.kind === 'count' ? 'Long-press to undo the last check today' : undefined}
+        style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 10, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+        <Ring size={46} progress={ring.progress} color={ring.color} width={4.5}>
+          {ring.inner}
+        </Ring>
+      </Pressable>
     </View>
   );
 }

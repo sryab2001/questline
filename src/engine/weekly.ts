@@ -1,6 +1,8 @@
 // The numbers behind the weekly summary: per item, how the last 7 full days went
 // against the 7 before. The app computes everything; the AI only puts it into words.
 import { addDays, type DayKey } from './day';
+import { sinceStats } from './since';
+import type { Topic } from './topics';
 import { type Check, completionBetween, type Item, scheduleText, streaks, totalsByDay } from './tracker';
 
 export interface WeeklyItem {
@@ -20,6 +22,11 @@ export interface WeeklyItem {
   usualLastCheck?: string;
   /** Limit items: average minutes per day. */
   averageMinutes?: number;
+  /** "Time since" items: days since the last one, and the usual gap. */
+  daysSinceLast?: number;
+  usualGapDays?: number;
+  /** Topics items: overall progress, e.g. "18/35 topics learned". */
+  progress?: string;
 }
 
 export interface WeeklyInput {
@@ -42,7 +49,7 @@ function usual(times: number[]) {
 }
 
 export function weeklyInput(
-  tracked: { item: Item; checks: Check[]; list: string }[],
+  tracked: { item: Item; checks: Check[]; list: string; topics?: Topic[] }[],
   today: DayKey,
   journal: { day: DayKey; mood: number; energy: number; text: string }[] = [],
   includeWriting = false,
@@ -53,8 +60,27 @@ export function weeklyInput(
 
   const items = tracked
     .filter((t) => !t.item.archived && t.item.startDay <= to)
-    .map(({ item, checks, list }): WeeklyItem => {
+    .map(({ item, checks, list, topics }): WeeklyItem => {
       const totals = totalsByDay(checks);
+      const inRange = (c: Check) => c.day >= from && c.day <= to;
+      if (item.kind === 'since') {
+        const st = sinceStats(item, checks.filter((c) => c.day <= to), to);
+        const n = new Set(checks.filter(inRange).map((c) => c.day)).size;
+        const before = new Set(checks.filter((c) => c.day >= addDays(prevTo, -6) && c.day <= prevTo).map((c) => c.day)).size;
+        return {
+          name: item.name,
+          list,
+          schedule: scheduleText(item),
+          ...(item.note ? { note: item.note } : {}),
+          thisWeek: n ? `logged ${n} time${n === 1 ? '' : 's'}` : 'not logged',
+          previousWeek: before ? `logged ${before} time${before === 1 ? '' : 's'}` : 'not logged',
+          change: item.aim === 'avoid' ? `a run of ${st.run.length} days without it` : st.dueIn !== null && st.dueIn < 0 ? `${-st.dueIn} days overdue` : 'on schedule',
+          streak: item.aim === 'avoid' ? `${st.run.length} days without it` : 'n/a',
+          longestStreak: item.aim === 'avoid' ? `${st.record.length} days (${st.record.from} to ${st.record.to})` : 'n/a',
+          ...(st.last ? { daysSinceLast: st.days } : {}),
+          ...(st.usualGap ? { usualGapDays: st.usualGap } : {}),
+        };
+      }
       const now = completionBetween(item, totals, today, from, to);
       const before = completionBetween(item, totals, today, addDays(prevTo, -6), prevTo);
       const unit = item.period === 'week' && item.kind === 'count' ? 'weeks' : 'days';
@@ -72,6 +98,13 @@ export function weeklyInput(
         streak: `${st.current} ${st.unit}${st.current === 1 ? '' : 's'}`,
         longestStreak: st.longest ? `${st.longest.length} ${st.unit}s (${st.longest.from} to ${st.longest.to})` : 'none yet',
       };
+      if (item.kind === 'topics') {
+        const learned = (topics ?? []).filter((t) => t.doneAt && checks.some((c) => c.at === t.doneAt && inRange(c))).length;
+        const days = new Set(inWeek.map((c) => c.day)).size;
+        out.thisWeek = `studied ${days} of 7 days, ${learned} topic${learned === 1 ? '' : 's'} learned`;
+        out.progress = `${(topics ?? []).filter((t) => t.doneAt).length}/${(topics ?? []).length} topics learned`;
+        return out;
+      }
       if (item.kind === 'limit') {
         const read = inWeek.map((c) => c.amount);
         if (read.length) out.averageMinutes = Math.round(read.reduce((a, b) => a + b, 0) / read.length);

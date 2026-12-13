@@ -9,6 +9,9 @@ const item = (over: Partial<Item> = {}): Item => ({
   note: '1 drop',
   kind: 'count',
   target: 2,
+  aim: 'do',
+  color: 'blue',
+  icon: '',
   period: 'day',
   days: 'daily',
   reminders: { times: [], every: null, after: null },
@@ -52,5 +55,25 @@ describe('weekly summary input', () => {
     expect(closed.mood).toEqual({ averageMood: 4, averageEnergy: 3, daysRated: 1 });
     expect(closed.playerWriting).toBeUndefined();
     expect(weeklyInput(tracked, today, journal, true).playerWriting?.journal[0].text).toBe('Slept late');
+  });
+});
+
+describe('weekly input for other kinds', () => {
+  const base = item({ name: 'Haircut', kind: 'since', target: 30, startDay: '2026-09-01' });
+  const occ = (day: string): Check => ({ itemId: 'i1', at: Date.parse(`${day}T10:00:00Z`), day, amount: 1 });
+
+  it('describes a time-since item by when it was last logged', () => {
+    const w = weeklyInput([{ item: base, checks: [occ('2026-10-20'), occ('2026-11-20')], list: 'Self care' }], '2026-12-14');
+    expect(w.items[0]).toMatchObject({ thisWeek: 'not logged', daysSinceLast: 23, usualGapDays: 31, change: 'on schedule', streak: 'n/a' });
+  });
+
+  it('describes a topics item by study days and topics learned', () => {
+    const at = Date.parse('2026-12-10T10:00:00Z');
+    const topics = [
+      { id: 't1', itemId: 'i1', section: 'A', title: 'x', link: '', note: '', doneAt: at, reviewedAt: null, sortOrder: 0 },
+      { id: 't2', itemId: 'i1', section: 'A', title: 'y', link: '', note: '', doneAt: null, reviewedAt: null, sortOrder: 1 },
+    ];
+    const w = weeklyInput([{ item: item({ name: 'DSA', kind: 'topics', target: 0 }), checks: [{ itemId: 'i1', at, day: '2026-12-10', amount: 1 }], list: 'Learning', topics }], '2026-12-14');
+    expect(w.items[0]).toMatchObject({ thisWeek: 'studied 1 of 7 days, 1 topic learned', progress: '1/2 topics learned' });
   });
 });

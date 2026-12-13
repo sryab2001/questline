@@ -5,7 +5,7 @@ import { NetworkError, PbError } from '@/sync/client';
 import { signIn, signOut, syncNow } from '@/sync/engine';
 import { useSyncStatus } from '@/sync/status';
 import { useColors } from '@/theme';
-import { Button, Card, Field, T } from '@/ui';
+import { Button, Card, Field, Section, T } from '@/ui';
 
 const STATE_TEXT = { idle: 'Up to date', syncing: 'Syncing…', offline: 'Offline', error: 'Error' } as const;
 
@@ -55,17 +55,18 @@ export function SyncPanel() {
       ['Waiting to upload', String(status.pending)],
     ];
     return (
-      <Card>
-        <T variant="label">Sync</T>
-        {rows.map(([k, v]) => (
-          <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-            <T variant="caption">{k}</T>
-            <T variant="caption" style={{ color: k === 'Status' && status.state === 'error' ? c.danger : c.text, flexShrink: 1, textAlign: 'right' }} numberOfLines={1}>
+      <Section title="Sync">
+      <Card style={{ gap: 0, paddingVertical: 6 }}>
+        {rows.map(([k, v], i) => (
+          <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 44, borderTopWidth: i ? 0.5 : 0, borderTopColor: c.line }}>
+            <T>{k}</T>
+            <T muted color={k === 'Status' && status.state === 'error' ? c.danger : undefined} style={{ flexShrink: 1, textAlign: 'right' }} numberOfLines={1}>
               {v}
             </T>
           </View>
         ))}
-        {status.error ? <T style={{ color: c.danger }}>{status.error}</T> : null}
+        {status.error ? <T color={c.danger} style={{ paddingVertical: 8 }}>{status.error}</T> : null}
+      </Card>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button label="Sync now" variant="secondary" style={{ flex: 1 }} disabled={status.state === 'syncing'} onPress={() => syncNow()} />
           <Button
@@ -80,23 +81,24 @@ export function SyncPanel() {
             }
           />
         </View>
-      </Card>
+      </Section>
     );
   }
 
   return (
+    <Section title="Sync">
     <Card>
-      <T variant="label">Sync</T>
       <T variant="caption">Back up to your PocketBase server. Everything keeps working offline either way.</T>
       <Field label="Server URL" value={url} onChangeText={setUrl} placeholder="https://your-server" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="password" />
-      {(formError ?? status.error) ? <T style={{ color: c.danger }}>{formError ?? status.error}</T> : null}
+      {(formError ?? status.error) ? <T color={c.danger}>{formError ?? status.error}</T> : null}
       {busy ? (
         <ActivityIndicator color={c.accent} />
       ) : (
         <Button label="Connect" disabled={!url.trim() || !email.trim() || !password} onPress={connect} />
       )}
     </Card>
+    </Section>
   );
 }

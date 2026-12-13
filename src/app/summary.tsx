@@ -35,7 +35,7 @@ export default function Summary() {
   };
 
   return (
-    <Screen title="Last 7 days">
+    <Screen title="Last 7 days" back="Today">
       <T variant="caption">
         {fmt(input.from)} – {fmt(input.to)}
       </T>
@@ -50,7 +50,10 @@ export default function Summary() {
           </View>
           <T>{it.thisWeek}</T>
           <T variant="caption">
-            {it.change} · streak {it.streak}
+            {it.progress ? `${it.progress} · ` : ''}
+            {it.daysSinceLast !== undefined ? `${it.daysSinceLast} days since the last · ` : ''}
+            {it.change}
+            {it.streak !== 'n/a' ? ` · streak ${it.streak}` : ''}
             {it.checksPerDay !== undefined ? ` · ${it.checksPerDay} checks a day` : ''}
             {it.averageMinutes !== undefined ? ` · ${it.averageMinutes} min a day` : ''}
             {it.usualFirstCheck ? ` · usually from ${it.usualFirstCheck}${it.usualLastCheck ? ` to ${it.usualLastCheck}` : ''}` : ''}
@@ -75,7 +78,7 @@ export default function Summary() {
           busy ? (
             <ActivityIndicator color={c.accent} />
           ) : (
-            <Button label={report ? 'Write a new one' : 'Write the summary'} variant="secondary" onPress={ask} disabled={input.items.length === 0} />
+            <Button label={report ? 'Write a new one' : 'Write the summary'} onPress={ask} disabled={input.items.length === 0} />
           )
         ) : (
           <Button label="Set up sync first" variant="ghost" onPress={() => router.push('/settings')} />

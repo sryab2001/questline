@@ -3,15 +3,31 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
-import type { CheckRow, ItemRow, JournalRow, ListRow, SettingsRow } from '@/db/actions';
-import { checksQuery, itemsQuery, journalQuery, listsQuery, settingsQuery, toCheck, toItem } from '@/db/queries';
-import { type Check, dayKey, type DayKey, type Item, type ItemSummary, summarize } from '@/engine';
+import type { CheckRow, ItemRow, JournalRow, ListRow, SettingsRow, TopicRow } from '@/db/actions';
+import { checksQuery, itemsQuery, journalQuery, listsQuery, settingsQuery, toCheck, toItem, topicsQuery, toTopic } from '@/db/queries';
+import {
+  type Check,
+  dayKey,
+  type DayKey,
+  type Item,
+  type ItemSummary,
+  type SinceStats,
+  sinceStats,
+  summarize,
+  type TopicStats,
+  topicStats,
+} from '@/engine';
 
 export interface TrackedItem {
   row: ItemRow;
   item: Item;
   checks: Check[];
   summary: ItemSummary;
+  /** "Time since" items. */
+  since?: SinceStats;
+  /** Topics items: their topic rows and progress. */
+  topics?: TopicRow[];
+  topicStats?: TopicStats;
 }
 
 export interface TrackerData {
@@ -45,6 +61,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   const { data: itemRows } = useLiveQuery(itemsQuery());
   const { data: checkRows } = useLiveQuery(checksQuery());
   const { data: journal } = useLiveQuery(journalQuery());
+  const { data: topicRows } = useLiveQuery(topicsQuery());
   const now = useNow();
 
   const value = useMemo<TrackerData | null>(() => {
@@ -58,11 +75,23 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       list.push(toCheck(r));
       checksBy.set(r.itemId, list);
     }
+    const topicsBy = new Map<string, TopicRow[]>();
+    for (const r of topicRows) {
+      const list = topicsBy.get(r.itemId) ?? [];
+      list.push(r);
+      topicsBy.set(r.itemId, list);
+    }
     const byId = new Map<string, TrackedItem>();
     for (const row of itemRows) {
       const item = toItem(row);
       const checks = checksBy.get(row.id) ?? [];
-      byId.set(row.id, { row, item, checks, summary: summarize(item, checks, today) });
+      const t: TrackedItem = { row, item, checks, summary: summarize(item, checks, today) };
+      if (item.kind === 'since') t.since = sinceStats(item, checks, today);
+      if (item.kind === 'topics') {
+        t.topics = topicsBy.get(row.id) ?? [];
+        t.topicStats = topicStats(t.topics.map(toTopic), item.target, now.getTime());
+      }
+      byId.set(row.id, t);
     }
     const all = [...byId.values()];
     return {
@@ -76,7 +105,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       journal: [...journal].sort((a, b) => (a.day < b.day ? 1 : -1)),
       dayOf,
     };
-  }, [settingsRows, lists, itemRows, checkRows, journal, now]);
+  }, [settingsRows, lists, itemRows, checkRows, journal, topicRows, now]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

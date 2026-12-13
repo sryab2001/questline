@@ -32,7 +32,7 @@ export const lists = sqliteTable('lists', {
   sortOrder: integer('sort_order').notNull().default(0),
 });
 
-/** Something to track: a habit, a med, a screen-time limit. */
+/** Something to track: a habit, a med, a screen-time limit, a "time since", or a set of topics to learn. */
 export const items = sqliteTable(
   'items',
   {
@@ -41,12 +41,28 @@ export const items = sqliteTable(
     name: text('name').notNull(),
     /** Dose or any short note shown under the name ("1 drop, left eye"). */
     note: text('note').notNull().default(''),
-    /** 'count': tap to check. 'limit': kept by staying at or under `target` minutes of screen time. */
-    kind: text('kind', { enum: ['count', 'limit'] })
+    /**
+     * 'count': tap to check, `target` times a period.
+     * 'limit': kept by staying at or under `target` minutes of screen time a day.
+     * 'since': each check is one occurrence (a haircut); shows the time since the last one.
+     * 'topics': a subject with topics to learn (see `topics`); each topic learned is a check.
+     */
+    kind: text('kind', { enum: ['count', 'limit', 'since', 'topics'] })
       .notNull()
       .default('count'),
-    /** Checks needed per period (or the limit in minutes). */
+    /**
+     * count: checks per period. limit: minutes. since: remind after this many days (0 = never).
+     * topics: review a learned topic after this many days (0 = no reviews).
+     */
     target: integer('target').notNull().default(1),
+    /** For 'since' items: 'do' something regularly, or 'avoid' it (the run without it is the record). */
+    aim: text('aim', { enum: ['do', 'avoid'] })
+      .notNull()
+      .default('do'),
+    /** Colour key (see theme ITEM_COLORS). */
+    color: text('color').notNull().default('blue'),
+    /** Icon name; '' = the kind's default. */
+    icon: text('icon').notNull().default(''),
     period: text('period', { enum: ['day', 'week'] })
       .notNull()
       .default('day'),
@@ -76,6 +92,26 @@ export const checks = sqliteTable(
     amount: integer('amount').notNull().default(1),
   },
   (t) => [index('checks_item_day_idx').on(t.itemId, t.day)],
+);
+
+/** A topic inside a 'topics' item: one thing to learn, grouped into sections. */
+export const topics = sqliteTable(
+  'topics',
+  {
+    ...syncColumns,
+    itemId: text('item_id').notNull(),
+    section: text('section').notNull().default(''),
+    title: text('title').notNull(),
+    /** Study material (http/https only). */
+    link: text('link').notNull().default(''),
+    note: text('note').notNull().default(''),
+    /** When it was marked learned (epoch ms); null = not yet. */
+    doneAt: integer('done_at'),
+    /** When it was last reviewed (epoch ms). */
+    reviewedAt: integer('reviewed_at'),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [index('topics_item_idx').on(t.itemId)],
 );
 
 /** Journal: one optional entry per day, with mood and energy ratings (1–5, 0 = not rated). */

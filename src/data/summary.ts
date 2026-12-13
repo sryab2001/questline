@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { toTopic } from '@/db/queries';
 import { weeklyInput } from '@/engine';
 import { cachedReport, requestReport } from '@/review/report';
 import { useSyncStatus } from '@/sync/status';
@@ -10,7 +11,7 @@ export function buildWeeklyInput(data: TrackerData) {
   const listName = new Map(data.lists.map((l) => [l.id, l.name]));
   const tracked = [...data.byId.values()]
     .filter((t) => listName.has(t.row.listId))
-    .map((t) => ({ item: t.item, checks: t.checks, list: listName.get(t.row.listId)! }));
+    .map((t) => ({ item: t.item, checks: t.checks, list: listName.get(t.row.listId)!, topics: t.topics?.map(toTopic) }));
   return weeklyInput(tracked, data.today, data.journal, data.settings.aiReadsWriting);
 }
 

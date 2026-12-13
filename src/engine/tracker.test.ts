@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { addDays } from './day';
 import { planReminders } from './reminders';
+import { sinceStats } from './since';
+import { safeLink, type Topic, topicStats } from './topics';
 import { type Check, completion, dayStatus, type Item, parseReminders, scheduleText, streaks, summarize, totalsByDay, weekStart } from './tracker';
 
 const item = (over: Partial<Item> = {}): Item => ({
@@ -10,6 +12,9 @@ const item = (over: Partial<Item> = {}): Item => ({
   note: '1 drop',
   kind: 'count',
   target: 1,
+  aim: 'do',
+  color: 'blue',
+  icon: '',
   period: 'day',
   days: 'daily',
   reminders: { times: [], every: null, after: null },
@@ -132,5 +137,86 @@ describe('reminder plan', () => {
     const plan = planReminders({ items: [mwf, phone], checks: [], now, dayOf: local, horizonDays: 8 });
     expect(plan.map((p) => local(new Date(p.at)))).toEqual(['2026-12-09', '2026-12-11', '2026-12-14']);
     expect(planReminders({ items: [mwf], checks: [], now, dayOf: local, horizonDays: 7, cap: 1 })).toHaveLength(1);
+  });
+});
+
+describe('time since', () => {
+  const since = (over: Partial<Item> = {}) => item({ kind: 'since', target: 30, startDay: '2026-01-01', ...over });
+  const occ = (day: string): Check => ({ itemId: 'i1', at: Date.parse(`${day}T10:00:00Z`), day, amount: 1 });
+
+  it('counts days since the last one, the usual gap and when it falls due', () => {
+    const s = sinceStats(since(), [occ('2026-10-01'), occ('2026-10-29'), occ('2026-11-28')], '2026-12-13');
+    expect(s.last).toBe('2026-11-28');
+    expect(s.days).toBe(15);
+    expect(s.usualGap).toBe(29);
+    expect(s.shortestGap?.length).toBe(28);
+    expect(s.longestGap).toMatchObject({ length: 30, from: '2026-10-29', to: '2026-11-28' });
+    expect(s.dueIn).toBe(15);
+    expect(s.overdue).toBe(false);
+    expect(s.progress).toBeCloseTo(0.5);
+  });
+
+  it('is overdue past the reminder day', () => {
+    const s = sinceStats(since({ target: 10 }), [occ('2026-11-28')], '2026-12-13');
+    expect(s.dueIn).toBe(-5);
+    expect(s.overdue).toBe(true);
+  });
+
+  it('keeps the longest run without it for "avoid" items, the current run included', () => {
+    const s = sinceStats(since({ aim: 'avoid' }), [occ('2026-03-01'), occ('2026-03-10'), occ('2026-12-01')], '2026-12-13');
+    expect(s.run).toMatchObject({ length: 12, from: '2026-12-01' });
+    expect(s.record).toMatchObject({ length: 266, from: '2026-03-10', to: '2026-12-01' });
+    expect(s.dueIn).toBeNull();
+  });
+
+  it('with nothing logged, counts from the start', () => {
+    const s = sinceStats(since({ aim: 'avoid' }), [], '2026-01-11');
+    expect(s.days).toBe(10);
+    expect(s.record.length).toBe(10);
+  });
+
+  it('plans a daily reminder from the due day until it is logged', () => {
+    const it = since({ target: 14, reminders: { times: ['18:00'], every: null, after: null } });
+    const plan = planReminders({
+      items: [it],
+      checks: [occ('2026-11-28')],
+      now: new Date(2026, 11, 11, 12, 0),
+      dayOf: (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+      horizonDays: 4,
+    });
+    expect(plan.map((p) => new Date(p.at).getDate())).toEqual([12, 13, 14]);
+    expect(plan[0].body).toBe('1 drop · 14 days since the last one');
+  });
+});
+
+describe('topics', () => {
+  const now = Date.parse('2026-12-13T12:00:00Z');
+  const t = (id: string, section: string, doneDaysAgo: number | null): Topic => ({
+    id,
+    itemId: 'i1',
+    section,
+    title: id,
+    link: '',
+    note: '',
+    doneAt: doneDaysAgo === null ? null : now - doneDaysAgo * 86_400_000,
+    reviewedAt: null,
+    sortOrder: Number(id.slice(1)),
+  });
+
+  it('groups by section, counts progress and topics due for review', () => {
+    const s = topicStats([t('t1', 'Arrays', 10), t('t2', 'Arrays', 2), t('t3', 'Graphs', null), t('t4', 'Graphs', null)], 7, now);
+    expect(s.sections.map((x) => [x.name, x.done])).toEqual([
+      ['Arrays', 2],
+      ['Graphs', 0],
+    ]);
+    expect(s.done).toBe(2);
+    expect(s.toReview).toBe(1);
+    expect(s.perWeek).toBe(0.5);
+    expect(s.finishAt).toBe(now + 4 * 7 * 86_400_000);
+  });
+
+  it('only keeps web links', () => {
+    expect(safeLink('https://neetcode.io')).toBe('https://neetcode.io');
+    expect(safeLink('intent://evil')).toBe('');
   });
 });

@@ -1,4 +1,6 @@
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
+import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -33,6 +35,8 @@ export default function RootLayout() {
   const scheme = useColorScheme();
   const { success: migrated, error: migrationError } = useMigrations(db, migrations);
   const [ready, setReady] = useState(false);
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const fontsDone = fontsLoaded || !!fontError;
 
   useEffect(() => {
     if (!migrated) return;
@@ -43,8 +47,8 @@ export default function RootLayout() {
   }, [migrated]);
 
   useEffect(() => {
-    if (ready || migrationError) SplashScreen.hideAsync();
-  }, [ready, migrationError]);
+    if ((ready && fontsDone) || migrationError) SplashScreen.hideAsync();
+  }, [ready, fontsDone, migrationError]);
 
   useEffect(() => {
     if (!ready) return;
@@ -71,14 +75,14 @@ export default function RootLayout() {
   if (migrationError) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
-        <T variant="heading" style={{ color: c.danger }}>
+        <T variant="heading" color={c.danger}>
           Database error
         </T>
         <T variant="caption">{migrationError.message}</T>
       </View>
     );
   }
-  if (!ready) return null;
+  if (!ready || !fontsDone) return null;
 
   return (
     <TrackerProvider>

@@ -2,11 +2,11 @@
 // the after-change effects: replan reminders, redraw the widget, queue a sync.
 import { and, desc, eq, isNull } from 'drizzle-orm';
 
-import { dayKey, type DayKey, type ItemKind, type Period, type Reminders } from '@/engine';
+import { type Aim, dayKey, type DayKey, type ItemKind, type Period, type PlanSubject, type Reminders, safeLink } from '@/engine';
 import { uuidv7 } from '@/lib/uuid';
 
 import { db } from './client';
-import { checks, items, journal, lists, settings } from './schema';
+import { checks, items, journal, lists, settings, topics } from './schema';
 
 type Effect = () => void;
 let effect: Effect = () => {};
@@ -41,14 +41,38 @@ export async function ensureSettings() {
 }
 
 /** The starting lists, created from the empty home screen (not on install, so a
- * phone that then signs in doesn't end up with a second "Habits" and "Meds"). */
+ * phone that then signs in doesn't end up with a second "Habits" and "Meds"). Self care
+ * comes with a few "time since" items to rename or delete. */
 export async function addStarterLists() {
   const anyList = await db.select({ id: lists.id }).from(lists).where(isNull(lists.deletedAt)).limit(1);
   if (anyList.length) return;
+  const selfCare = uuidv7();
   await db.insert(lists).values([
     { id: uuidv7(), ...stamps(), name: 'Habits', sortOrder: 0 },
     { id: uuidv7(), ...stamps(), name: 'Meds', sortOrder: 1 },
+    { id: selfCare, ...stamps(), name: 'Self care', sortOrder: 2 },
   ]);
+  const startDay = await todayKey();
+  const starters: [string, number, string, string][] = [
+    ['Haircut', 30, 'orange', 'content-cut'],
+    ['Change bedsheets', 14, 'teal', 'bed-outline'],
+    ['Trim nails', 10, 'pink', 'hand-back-right-outline'],
+  ];
+  await db.insert(items).values(
+    starters.map(([name, target, color, icon], i) => ({
+      id: uuidv7(),
+      ...stamps(),
+      listId: selfCare,
+      name,
+      kind: 'since' as const,
+      aim: 'do' as const,
+      target,
+      color,
+      icon,
+      startDay,
+      sortOrder: i,
+    })),
+  );
   effect();
 }
 
@@ -110,6 +134,9 @@ export interface ItemInput {
   note: string;
   kind: ItemKind;
   target: number;
+  aim: Aim;
+  color: string;
+  icon: string;
   period: Period;
   days: string;
   reminders: Reminders;
@@ -121,9 +148,13 @@ export async function saveItem(id: string | null, input: ItemInput) {
     name: input.name.trim(),
     note: input.note.trim(),
     kind: input.kind,
-    target: Math.max(1, Math.round(input.target)),
-    period: input.kind === 'limit' ? ('day' as const) : input.period,
-    days: input.period === 'week' || input.kind === 'limit' ? 'daily' : input.days,
+    // "Time since" and topics items use 0 for "no reminder" / "no reviews".
+    target: Math.max(input.kind === 'since' || input.kind === 'topics' ? 0 : 1, Math.round(input.target)),
+    aim: input.aim,
+    color: input.color,
+    icon: input.icon,
+    period: input.kind === 'count' ? input.period : ('day' as const),
+    days: input.kind === 'count' && input.period === 'day' ? input.days : 'daily',
     remindersJson: JSON.stringify(input.reminders),
   };
   if (id) {
@@ -154,6 +185,7 @@ export async function reorderItems(ids: string[]) {
 }
 
 async function deleteItemRows(id: string, now: Date) {
+  await db.update(topics).set({ deletedAt: now, ...touched() }).where(and(eq(topics.itemId, id), isNull(topics.deletedAt)));
   await db.update(checks).set({ deletedAt: now, ...touched() }).where(and(eq(checks.itemId, id), isNull(checks.deletedAt)));
   await db.update(items).set({ deletedAt: now, ...touched() }).where(eq(items.id, id));
 }
@@ -187,6 +219,19 @@ export async function undoLastCheck(itemId: string) {
   return true;
 }
 
+/** Takes back the latest check, whatever day it was on ("time since" items). Returns false if there was none. */
+export async function undoLatestCheck(itemId: string) {
+  const [last] = await db
+    .select({ id: checks.id })
+    .from(checks)
+    .where(and(eq(checks.itemId, itemId), isNull(checks.deletedAt)))
+    .orderBy(desc(checks.at))
+    .limit(1);
+  if (!last) return false;
+  await deleteCheck(last.id);
+  return true;
+}
+
 export async function deleteCheck(id: string) {
   await db.update(checks).set({ deletedAt: new Date(), ...touched() }).where(eq(checks.id, id));
   effect();
@@ -206,6 +251,101 @@ export async function recordScreenTime(itemId: string, day: DayKey, minutes: num
     await db.insert(checks).values({ id: uuidv7(), ...stamps(), itemId, day, at: Date.now(), amount });
   }
   return true;
+}
+
+// ---------- topics ----------
+
+export type TopicRow = typeof topics.$inferSelect;
+
+export interface TopicInput {
+  section: string;
+  title: string;
+  link: string;
+  note: string;
+}
+
+const topicValues = (t: TopicInput) => ({
+  section: t.section.trim().slice(0, 200),
+  title: t.title.trim().slice(0, 300) || 'Topic',
+  link: safeLink(t.link),
+  note: t.note.trim().slice(0, 4000),
+});
+
+export async function saveTopic(itemId: string, id: string | null, input: TopicInput) {
+  if (id) {
+    await db.update(topics).set({ ...topicValues(input), ...touched() }).where(eq(topics.id, id));
+  } else {
+    const all = await db.select({ sortOrder: topics.sortOrder }).from(topics).where(and(eq(topics.itemId, itemId), isNull(topics.deletedAt)));
+    await db.insert(topics).values({
+      id: uuidv7(),
+      ...stamps(),
+      itemId,
+      ...topicValues(input),
+      sortOrder: all.length ? Math.max(...all.map((t) => t.sortOrder)) + 1 : 0,
+    });
+  }
+  effect();
+}
+
+export async function deleteTopic(id: string) {
+  await db.update(topics).set({ deletedAt: new Date(), ...touched() }).where(eq(topics.id, id));
+  effect();
+}
+
+/** Marks a topic learned (a study check for the item) or takes that back. */
+export async function setTopicDone(topic: TopicRow, done: boolean) {
+  if (done) {
+    const at = Date.now();
+    await db.update(topics).set({ doneAt: at, reviewedAt: null, ...touched() }).where(eq(topics.id, topic.id));
+    await db.insert(checks).values({ id: uuidv7(), ...stamps(), itemId: topic.itemId, at, day: await todayKey(new Date(at)), amount: 1 });
+  } else {
+    await db.update(topics).set({ doneAt: null, reviewedAt: null, ...touched() }).where(eq(topics.id, topic.id));
+    if (topic.doneAt) {
+      await db
+        .update(checks)
+        .set({ deletedAt: new Date(), ...touched() })
+        .where(and(eq(checks.itemId, topic.itemId), eq(checks.at, topic.doneAt), isNull(checks.deletedAt)));
+    }
+  }
+  effect();
+}
+
+/** A review of a learned topic: counts as a study day too. */
+export async function reviewTopic(topic: TopicRow) {
+  const at = Date.now();
+  await db.update(topics).set({ reviewedAt: at, ...touched() }).where(eq(topics.id, topic.id));
+  await db.insert(checks).values({ id: uuidv7(), ...stamps(), itemId: topic.itemId, at, day: await todayKey(new Date(at)), amount: 1 });
+  effect();
+}
+
+/** Adds subjects from a study plan to a list, each as a Topics item. */
+export async function importSubjects(listId: string, subjects: PlanSubject[], color: string) {
+  const startDay = await todayKey();
+  const inList = await db.select({ sortOrder: items.sortOrder }).from(items).where(and(eq(items.listId, listId), isNull(items.deletedAt)));
+  let order = inList.length ? Math.max(...inList.map((i) => i.sortOrder)) + 1 : 0;
+  for (const s of subjects) {
+    const itemId = uuidv7();
+    await db.insert(items).values({
+      id: itemId,
+      ...stamps(),
+      listId,
+      name: s.name,
+      note: '',
+      kind: 'topics',
+      target: 0,
+      color,
+      icon: 'school-outline',
+      startDay,
+      sortOrder: order++,
+    });
+    let n = 0;
+    const rows = s.sections.flatMap((sec) =>
+      sec.topics.map((t) => ({ id: uuidv7(), ...stamps(), itemId, ...topicValues({ section: sec.title, title: t.title, link: t.link, note: '' }), sortOrder: n++ })),
+    );
+    // SQLite caps the variables in one statement; insert in chunks.
+    for (let i = 0; i < rows.length; i += 50) await db.insert(topics).values(rows.slice(i, i + 50));
+  }
+  effect();
 }
 
 // ---------- journal ----------

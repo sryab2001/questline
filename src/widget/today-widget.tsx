@@ -7,12 +7,12 @@ import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 // The widget renders natively, outside React Native, so colours are literal hex.
 const C = {
-  bg: '#1c1d21',
-  row: '#26282d',
-  text: '#f2f3f5',
-  muted: '#9a9ea8',
-  accent: '#4f8cff',
-  done: '#3fb950',
+  bg: '#1C1C1E',
+  row: '#2C2C2E',
+  text: '#F5F5F7',
+  muted: '#8E8E93',
+  accent: '#0A84FF',
+  done: '#30D158',
 } as const;
 
 const ROW_HEIGHT = 36;

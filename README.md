@@ -1,11 +1,16 @@
 # Questline
 
-A simple habit and medication tracker for Android.
+A simple tracker for Android: habits, meds, self care and learning, in light and dark.
 
-- **Lists you swipe between.** Each list ("Habits", "Meds", or your own) is a page on the home screen. Tap the circle to check an item; long-press it to undo.
-- **Goals.** N times a day (every day or chosen weekdays), N times a week, or a screen-time limit read from Android.
+- **Lists you swipe between.** Each list ("Habits", "Meds", "Self care", or your own) is a page on the home screen. Tap an item's ring to log it; long-press to undo.
+- **Four ways to track.**
+  - **Times a day or week:** N times a day (every day or chosen weekdays) or N times a week.
+  - **Time since last:** how long since a haircut or changing the bedsheets, with the usual gap and an optional reminder after N days. Or "stay away from it", where the run without it is the record to beat.
+  - **Topics to learn:** a subject split into sections and topics you tick off, with study links, a study streak, pace, and optional reviews after N days. A study plan file (the Prep Map generator's quest file) imports as one item per subject.
+  - **Screen-time limit:** kept on days your phone use, read from Android, stays under a limit.
 - **Reminders.** At fixed times, every X minutes between two times, or X minutes after your last check, until the day's goal is met. Each reminder has ✓ Done and Snooze buttons.
-- **History.** Every check keeps its time. Each item shows its current and longest streak (with dates), a month calendar, kept rates for 7 days, 30 days and all time, and today's check times. You can remove a check or add one you forgot.
+- **History.** Every check keeps its time. Each item shows its current and longest streak (with dates), a 15-week heatmap, a month of rings and a year view, kept rates for 7 days, 30 days and all time, and today's check times. You can remove a check or add one you forgot.
+- **Each item has its own colour and icon.** The rest of the app stays black and white, following the phone's light or dark setting.
 - **Also:** a home-screen widget, an optional journal, and an optional weekly AI summary written on your own server.
 
 ## License
@@ -20,7 +25,7 @@ There are no secrets in this repo. The sync server URL and your login are entere
 
 ## Stack
 
-Expo SDK 57 (React Native + TypeScript), expo-router, expo-sqlite + Drizzle ORM (local-first), expo-notifications, react-native-android-widget. Syncs to a self-hosted PocketBase server (see [server/README.md](server/README.md) for the PC/Tailscale setup and [server/deploy/README.md](server/deploy/README.md) for a Linux VM).
+Expo SDK 57 (React Native + TypeScript), expo-router, expo-sqlite + Drizzle ORM (local-first), expo-notifications, react-native-svg + Reanimated (progress rings), Inter, react-native-android-widget. Syncs to a self-hosted PocketBase server (see [server/README.md](server/README.md) for the PC/Tailscale setup and [server/deploy/README.md](server/deploy/README.md) for a Linux VM).
 
 ## Run it on your phone
 

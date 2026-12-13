@@ -4,7 +4,7 @@ import { Alert, KeyboardAvoidingView, Pressable, View } from 'react-native';
 
 import { useTracker } from '@/data/tracker';
 import { deleteJournal, type JournalRow, saveJournal } from '@/db/actions';
-import { radius, useColors } from '@/theme';
+import { alpha, radius, useColors } from '@/theme';
 import { Button, Card, Field, type IconName, Screen, T } from '@/ui';
 
 const MOOD: { icon: IconName; label: string }[] = [
@@ -34,11 +34,12 @@ export default function Journal() {
 
   return (
     <KeyboardAvoidingView behavior="height" style={{ flex: 1 }}>
-      <Screen title="Journal">
+      <Screen title="Journal" back="Today">
         {/* Remount per day so the editor starts from that day's entry. */}
         <Editor key={day} day={day} isToday={day === data.today} entry={entry} onDone={() => setEditing(null)} />
-        <T variant="caption">Optional. Synced to your own server. The AI summary reads the text only if you allow it in Settings.</T>
-        {past.length ? <T variant="label">Earlier</T> : null}
+        <T variant="caption" style={{ paddingHorizontal: 4 }}>
+          Optional. Synced to your own server. The AI summary reads the text only if you allow it in Settings.</T>
+        {past.length ? <T variant="small">Earlier</T> : null}
         {past.map((j) => (
           <Card key={j.id} onPress={() => setEditing(j.day)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -129,7 +130,7 @@ function Scale({ label, options, value, onChange }: { label: string; options: { 
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${label}: ${o.label}`}
-              style={{ flex: 1, height: 48, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accentSoft : c.bg }}>
+              style={{ flex: 1, height: 48, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? alpha(c.accent, 0.16) : c.fill }}>
               <MaterialCommunityIcons name={o.icon} size={24} color={on ? c.accent : c.muted} />
             </Pressable>
           );

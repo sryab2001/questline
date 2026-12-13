@@ -2,7 +2,8 @@
 // Pure functions over plain data, so they're easy to test.
 import { addDays, type DayKey, weekday } from './day';
 
-export type ItemKind = 'count' | 'limit';
+export type ItemKind = 'count' | 'limit' | 'since' | 'topics';
+export type Aim = 'do' | 'avoid';
 export type Period = 'day' | 'week';
 
 export interface Reminders {
@@ -19,8 +20,15 @@ export interface Item {
   name: string;
   note: string;
   kind: ItemKind;
-  /** Checks per period; for a limit item, the most minutes allowed per day. */
+  /**
+   * count: checks per period. limit: most minutes allowed per day.
+   * since: remind after this many days (0 = never). topics: review after this many days (0 = off).
+   */
   target: number;
+  /** since items: do it regularly, or stay away from it. */
+  aim: Aim;
+  color: string;
+  icon: string;
   period: Period;
   /** "daily" or weekdays "1,3,5" (0 = Sunday). */
   days: string;
@@ -93,6 +101,8 @@ export function totalsByDay(checks: Check[]): Map<DayKey, number> {
 /** How one day went. `total` is checks (or screen-time minutes for a limit item). */
 export function dayStatus(item: Item, day: DayKey, total: number | undefined, today: DayKey): DayStatus {
   if (day > today || !scheduledOn(item, day)) return 'off';
+  if (item.kind === 'since') return (total ?? 0) > 0 ? 'done' : 'off';
+  if (item.kind === 'topics') return (total ?? 0) > 0 ? 'done' : day === today ? 'pending' : 'missed';
   if (item.kind === 'limit') {
     if (total === undefined) return 'none';
     if (total > item.target) return 'missed';
@@ -128,6 +138,8 @@ interface Unit {
 
 function units(item: Item, totals: Map<DayKey, number>, today: DayKey): Unit[] {
   const out: Unit[] = [];
+  // A "time since" item has no goal per day; its runs are worked out in since.ts.
+  if (item.kind === 'since') return out;
   if (item.period === 'week' && item.kind === 'count') {
     for (let w = weekStart(item.startDay); w <= today; w = addDays(w, 7)) {
       let sum = 0;
@@ -200,14 +212,20 @@ export function summarize(item: Item, checks: Check[], today: DayKey): ItemSumma
   let week = 0;
   for (let i = 0; i < 7; i++) week += totals.get(addDays(ws, i)) ?? 0;
   const progress = item.period === 'week' ? week : todayTotal;
-  const goalMet = item.kind === 'limit' ? todayTotal <= item.target : progress >= item.target;
-  const lastAt = item.kind === 'count' && checks.length ? Math.max(...checks.map((c) => c.at)) : null;
+  const goalMet =
+    item.kind === 'limit' ? todayTotal <= item.target : item.kind === 'count' ? progress >= item.target : item.kind === 'topics' ? todayTotal > 0 : true;
+  const lastAt = item.kind !== 'limit' && checks.length ? Math.max(...checks.map((c) => c.at)) : null;
   return { today: todayTotal, week, progress, goalMet, lastAt, streaks: streaks(item, totals, today) };
 }
 
 /** Plain-words schedule: "10× a day", "2× a week", "Mon, Wed, Fri". */
-export function scheduleText(item: Pick<Item, 'kind' | 'target' | 'period' | 'days'>): string {
+export function scheduleText(item: Pick<Item, 'kind' | 'target' | 'period' | 'days'> & { aim?: Aim }): string {
   if (item.kind === 'limit') return `Under ${item.target} min a day`;
+  if (item.kind === 'since') {
+    if (item.aim === 'avoid') return 'Counting days without it';
+    return item.target > 0 ? `About every ${item.target} day${item.target === 1 ? '' : 's'}` : 'Time since the last one';
+  }
+  if (item.kind === 'topics') return item.target > 0 ? `Review after ${item.target} days` : 'Topics to learn';
   const times = item.target === 1 ? (item.period === 'week' ? 'Once a week' : 'Once') : `${item.target}× a ${item.period}`;
   if (item.period === 'week') return times;
   const list = weekdaysOf(item.days);
