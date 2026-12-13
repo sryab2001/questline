@@ -1,15 +1,16 @@
 import { and, eq } from 'drizzle-orm';
 import * as SecureStore from 'expo-secure-store';
 
-import { db, isTestWorld } from '@/db/client';
-import { dayResults, settings } from '@/db/schema';
+import { db } from '@/db/client';
+import { settings } from '@/db/schema';
 
 import { NetworkError, normalizeServerUrl, PbClient, PbError, type PbRecord } from './client';
 import { setSyncStatus } from './status';
 import { remoteUpdatedAt, SYNC_TABLES, type SyncTable, toLocal, toRemote } from './tables';
 
 const KEY_SESSION = 'questline.sync.session';
-const KEY_CURSORS = 'questline.sync.cursors';
+// New key for the tracker: the old game's cursors would skip records this new database never saw.
+const KEY_CURSORS = 'tracker.sync.cursors';
 const PAGE_SIZE = 500;
 
 interface Session {
@@ -47,7 +48,6 @@ async function saveCursors(c: Cursors) {
 // ---------- public API ----------
 
 export async function signIn(serverUrl: string, email: string, password: string) {
-  if (isTestWorld()) throw new Error('Sync is disabled in the Test World.');
   const url = normalizeServerUrl(serverUrl);
   const auth = await new PbClient(url).authWithPassword(email.trim(), password);
   await saveSession({ serverUrl: url, token: auth.token, userId: auth.record.id, email: auth.record.email });
@@ -74,8 +74,6 @@ let again = false;
 
 /** Pushes local changes, then pulls remote ones. Overlapping calls coalesce into one extra run. */
 export function syncNow(): Promise<void> {
-  // The Test World never talks to the server.
-  if (isTestWorld()) return Promise.resolve();
   if (running) {
     again = true;
     return running;
@@ -109,12 +107,9 @@ async function runOnce() {
     client.setToken(refreshed.token);
     await saveSession({ ...session, token: refreshed.token });
 
-    let forceFullPull = false;
-    for (const t of SYNC_TABLES) {
-      forceFullPull = (await push(client, t, session.userId)) || forceFullPull;
-    }
+    for (const t of SYNC_TABLES) await push(client, t, session.userId);
 
-    const cursors = forceFullPull ? {} : await getCursors();
+    const cursors = await getCursors();
     for (const t of SYNC_TABLES) {
       const newest = await pull(client, t, cursors[t.name]);
       if (newest) cursors[t.name] = newest;
@@ -134,30 +129,18 @@ async function runOnce() {
   }
 }
 
-/** Uploads dirty rows of one table. Returns true if a full pull is needed afterwards. */
-async function push(client: PbClient, t: SyncTable, userId: string): Promise<boolean> {
+/** Uploads dirty rows of one table. */
+async function push(client: PbClient, t: SyncTable, userId: string) {
   const rows = (await db.select().from(t.table).where(eq(t.table.dirty, true))) as Record<string, unknown>[];
-  let needFullPull = false;
-
   for (const row of rows) {
     const body = toRemote(t, row, userId);
     const remoteId = String(body.id);
     try {
-      try {
-        const { id: _id, ...patch } = body;
-        await client.update(t.name, remoteId, patch);
-      } catch (e) {
-        if (!(e instanceof PbError && e.status === 404)) throw e;
-        await client.create(t.name, body);
-      }
+      const { id: _id, ...patch } = body;
+      await client.update(t.name, remoteId, patch);
     } catch (e) {
-      // Another device already closed this day: drop ours and take theirs on the next pull.
-      if (t.name === 'day_results' && e instanceof PbError && e.status === 400) {
-        await db.delete(dayResults).where(eq(dayResults.id, String(row.id)));
-        needFullPull = true;
-        continue;
-      }
-      throw e;
+      if (!(e instanceof PbError && e.status === 404)) throw e;
+      await client.create(t.name, body);
     }
     // Only clear the flag if the row wasn't edited again while we were uploading.
     await db
@@ -165,7 +148,6 @@ async function push(client: PbClient, t: SyncTable, userId: string): Promise<boo
       .set({ dirty: false } as never)
       .where(and(eq(t.table.id, row.id as string), eq(t.table.updatedAt, row.updatedAt as Date)));
   }
-  return needFullPull;
 }
 
 /** Downloads records changed since `since`. Returns the newest `updated` seen. */
@@ -196,13 +178,6 @@ async function applyRemote(t: SyncTable, rec: PbRecord) {
     // Already have this version (e.g. our own push coming back): skip the write
     // so live queries don't fire and trigger yet another sync.
     if (!local.dirty && localAt === remoteUpdatedAt(rec)) return;
-  }
-
-  if (t.name === 'day_results') {
-    // One result per day: replace a locally closed copy that has a different id.
-    const day = String(values.day);
-    const [clash] = await db.select({ id: dayResults.id }).from(dayResults).where(eq(dayResults.day, day));
-    if (clash && clash.id !== id) await db.delete(dayResults).where(eq(dayResults.id, clash.id));
   }
 
   const { id: _id, ...rest } = values;

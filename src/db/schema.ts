@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Every synced table shares these columns. Ids are client-generated UUIDv7s so
 // rows can be created offline and pushed to the server later.
@@ -13,160 +13,70 @@ const syncColumns = {
 
 export const settings = sqliteTable('settings', {
   ...syncColumns,
-  playerName: text('player_name').notNull(),
+  playerName: text('player_name').notNull().default(''),
   timeZone: text('time_zone').notNull(),
+  /** A day runs from this hour to the same hour the next day (e.g. 4 = checks at 2am count for yesterday). */
   resetHour: integer('reset_hour').notNull().default(0),
   serverUrl: text('server_url'),
   lastPullAt: integer('last_pull_at', { mode: 'timestamp_ms' }),
-  /** Highest level the Level Up overlay has been shown for. */
-  lastSeenLevel: integer('last_seen_level').notNull().default(1),
-  /** Local hour for the "Daily Quest has arrived" notification. */
-  morningHour: integer('morning_hour').notNull().default(7),
-  /** Local hour for the "penalty incoming" warning. */
-  warningHour: integer('warning_hour').notNull().default(21),
-  /** Finished the first-run Awakening flow. */
-  onboarded: integer('onboarded', { mode: 'boolean' }).notNull().default(false),
-  soundOn: integer('sound_on', { mode: 'boolean' }).notNull().default(true),
-  /** Surprise drops and Critical Clears. */
-  surprisesOn: integer('surprises_on', { mode: 'boolean' }).notNull().default(true),
-  /** Equipped title shown on the Status window. */
-  title: text('title').notNull().default(''),
-  /** Urgent Quests: off | rare | sometimes | often. */
-  urgentFrequency: text('urgent_frequency', { enum: ['off', 'rare', 'sometimes', 'often'] })
-    .notNull()
-    .default('sometimes'),
-  /** Opted in to the server's Sunday AI report. */
+  /** Opted in to the AI weekly summary. */
   aiReport: integer('ai_report', { mode: 'boolean' }).notNull().default(false),
-  /** The AI report may read the player's own writing (journal text, review reflections). */
+  /** The AI summary may read journal text (otherwise numbers and names only). */
   aiReadsWriting: integer('ai_reads_writing', { mode: 'boolean' }).notNull().default(false),
 });
 
-export const habits = sqliteTable('habits', {
+/** A page on the home screen: "Habits", "Meds", … */
+export const lists = sqliteTable('lists', {
   ...syncColumns,
   name: text('name').notNull(),
-  stat: text('stat', { enum: ['STR', 'AGI', 'STA', 'INT', 'SENSE'] }).notNull(),
-  target: real('target').notNull(),
-  unit: text('unit').notNull().default(''),
-  schedule: text('schedule').notNull().default('daily'),
-  grade: text('grade', { enum: ['F', 'E', 'D', 'C', 'B', 'A', 'S'] }).notNull().default('E'),
-  sortOrder: integer('sort_order').notNull().default(0),
-  archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
-  startDay: text('start_day').notNull(),
-  /** Implementation intention: "After I <cue>". */
-  cue: text('cue').notNull().default(''),
-  place: text('place').notNull().default(''),
-  /** Temptation bundle: "Only while <bundle>". */
-  bundle: text('bundle').notNull().default(''),
-  /** Minimum Clear amount for bad days. */
-  minTarget: real('min_target'),
-  /** Became a Passive Skill. */
-  masteredAt: integer('mastered_at', { mode: 'timestamp_ms' }),
-  masteryName: text('mastery_name').notNull().default(''),
-  masteryTitle: text('mastery_title').notNull().default(''),
-  /** '' for a normal quest; 'screen_time' for a Limit Quest kept by staying under `target` minutes. */
-  limitSource: text('limit_source').notNull().default(''),
-});
-
-export const logs = sqliteTable(
-  'logs',
-  {
-    ...syncColumns,
-    habitId: text('habit_id').notNull(),
-    day: text('day').notNull(),
-    amount: real('amount').notNull(),
-  },
-  (t) => [index('logs_day_idx').on(t.day), index('logs_habit_day_idx').on(t.habitId, t.day)],
-);
-
-export const dayResults = sqliteTable(
-  'day_results',
-  {
-    ...syncColumns,
-    day: text('day').notNull(),
-    cleared: integer('cleared').notNull(),
-    total: integer('total').notNull(),
-    /** Frozen per-goal outcome of the closed day (engine DayOutcome goals). */
-    outcomesJson: text('outcomes_json').notNull().default('[]'),
-    /** The player has seen the result (penalty screen dismissed). */
-    acknowledged: integer('acknowledged', { mode: 'boolean' }).notNull().default(false),
-    penaltyJson: text('penalty_json'),
-    survivalStatus: text('survival_status'),
-  },
-  (t) => [uniqueIndex('day_results_day_idx').on(t.day)],
-);
-
-export const statAllocations = sqliteTable('stat_allocations', {
-  ...syncColumns,
-  stat: text('stat', { enum: ['STR', 'AGI', 'STA', 'INT', 'SENSE'] }).notNull(),
-  points: integer('points').notNull(),
-});
-
-export const storeItems = sqliteTable('store_items', {
-  ...syncColumns,
-  name: text('name').notNull(),
-  cost: integer('cost').notNull(),
-  kind: text('kind', { enum: ['treat', 'shield', 'box', 'unlock'] }).notNull(),
-});
-
-export const purchases = sqliteTable('purchases', {
-  ...syncColumns,
-  /** The user's store_items row for treats; empty for System items. */
-  storeItemId: text('store_item_id').notNull(),
-  cost: integer('cost').notNull(),
-  kind: text('kind', { enum: ['treat', 'shield', 'blessed_box', 'cursed_box'] }).notNull().default('treat'),
-  /** Game day of the purchase. */
-  day: text('day').notNull().default(''),
-  /** What a random box contained (engine BoxResult as JSON). */
-  resultJson: text('result_json'),
-});
-
-export const skillUses = sqliteTable('skill_uses', {
-  ...syncColumns,
-  skill: text('skill', { enum: ['rest_day'] }).notNull(),
-  day: text('day').notNull(),
-});
-
-export const unlocks = sqliteTable('unlocks', {
-  ...syncColumns,
-  kind: text('kind', { enum: ['title', 'item', 'skill', 'class'] }).notNull(),
-  ref: text('ref').notNull(),
-  equipped: integer('equipped', { mode: 'boolean' }).notNull().default(false),
-});
-
-export const classQuests = sqliteTable('class_quests', {
-  ...syncColumns,
-  name: text('name').notNull(),
-  rating: text('rating').notNull(),
-  stepsJson: text('steps_json').notNull(),
-  currentStep: integer('current_step').notNull().default(0),
-  status: text('status', { enum: ['active', 'cleared', 'abandoned'] }).notNull().default('active'),
-});
-
-/** Weekly automaticity check-ins (SRBAI, four 1–7 answers). */
-export const checkins = sqliteTable('checkins', {
-  ...syncColumns,
-  habitId: text('habit_id').notNull(),
-  day: text('day').notNull(),
-  scoresJson: text('scores_json').notNull(),
-  avg: real('avg').notNull(),
-});
-
-/** Small player decisions and "seen" markers: offer answers, recaps shown, re-plans done. */
-export const events = sqliteTable('events', {
-  ...syncColumns,
-  kind: text('kind').notNull(),
-  ref: text('ref').notNull(),
-  day: text('day').notNull(),
-  dataJson: text('data_json'),
-});
-
-/** An ordered chain of quests run one after another ("morning routine"). */
-export const routines = sqliteTable('routines', {
-  ...syncColumns,
-  name: text('name').notNull(),
-  habitIdsJson: text('habit_ids_json').notNull().default('[]'),
   sortOrder: integer('sort_order').notNull().default(0),
 });
+
+/** Something to track: a habit, a med, a screen-time limit. */
+export const items = sqliteTable(
+  'items',
+  {
+    ...syncColumns,
+    listId: text('list_id').notNull(),
+    name: text('name').notNull(),
+    /** Dose or any short note shown under the name ("1 drop, left eye"). */
+    note: text('note').notNull().default(''),
+    /** 'count': tap to check. 'limit': kept by staying at or under `target` minutes of screen time. */
+    kind: text('kind', { enum: ['count', 'limit'] })
+      .notNull()
+      .default('count'),
+    /** Checks needed per period (or the limit in minutes). */
+    target: integer('target').notNull().default(1),
+    period: text('period', { enum: ['day', 'week'] })
+      .notNull()
+      .default('day'),
+    /** "daily" or weekdays like "1,3,5" (0 = Sunday); daily-period items only. */
+    days: text('days').notNull().default('daily'),
+    /** Reminder rules as JSON (see engine/tracker Reminders). */
+    remindersJson: text('reminders_json').notNull().default('{}'),
+    /** First day it counts. */
+    startDay: text('start_day').notNull(),
+    archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [index('items_list_idx').on(t.listId)],
+);
+
+/** One tap of the check (or one day's screen-time reading for a limit item). */
+export const checks = sqliteTable(
+  'checks',
+  {
+    ...syncColumns,
+    itemId: text('item_id').notNull(),
+    /** When it was checked (epoch ms). */
+    at: integer('at').notNull(),
+    /** The day it counts for (reset hour applied). */
+    day: text('day').notNull(),
+    /** 1 per check; minutes for a screen-time reading. */
+    amount: integer('amount').notNull().default(1),
+  },
+  (t) => [index('checks_item_day_idx').on(t.itemId, t.day)],
+);
 
 /** Journal: one optional entry per day, with mood and energy ratings (1–5, 0 = not rated). */
 export const journal = sqliteTable(
@@ -180,29 +90,3 @@ export const journal = sqliteTable(
   },
   (t) => [index('journal_day_idx').on(t.day)],
 );
-
-/** Recall deck: spaced-repetition cards made from cleared quests (Feynman explanations, re-solves). */
-export const cards = sqliteTable(
-  'cards',
-  {
-    ...syncColumns,
-    /** 'explain' (recall your explanation) or 'resolve' (redo a built problem without help). */
-    kind: text('kind', { enum: ['explain', 'resolve'] }).notNull(),
-    /** Main Quest it came from, and the quest's title (the prompt). */
-    questId: text('quest_id').notNull().default(''),
-    group: text('group_name').notNull().default(''),
-    prompt: text('prompt').notNull(),
-    /** "Done when" checklist shown on reveal, as JSON. */
-    criteriaJson: text('criteria_json').notNull().default('[]'),
-    explanation: text('explanation').notNull().default(''),
-    example: text('example').notNull().default(''),
-    gap: text('gap').notNull().default(''),
-    interval: integer('interval').notNull().default(0),
-    ease: real('ease').notNull().default(2.5),
-    reps: integer('reps').notNull().default(0),
-    lapses: integer('lapses').notNull().default(0),
-    due: text('due').notNull(),
-  },
-  (t) => [index('cards_due_idx').on(t.due)],
-);
-

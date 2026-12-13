@@ -1,182 +1,103 @@
-import { router } from 'expo-router';
+import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Linking, Platform } from 'react-native';
 
-import { Chip } from '@/components/chip';
-import { HourStepper } from '@/components/hour-stepper';
-import { ScreenHeader } from '@/components/screen-header';
-import { SysButton } from '@/components/sys-button';
-import { SoundPanel } from '@/components/sound-panel';
 import { SyncPanel } from '@/components/sync-panel';
-import { TestWorldPanel } from '@/components/test-world-panel';
-import { SysText } from '@/components/sys-text';
-import { SystemWindow } from '@/components/system-window';
-import { devSimulateMissedDay, deviceTimeZone, updateSettings } from '@/db/actions';
-import { useWorld } from '@/db/client';
-import { usePlayerState } from '@/hooks/use-player-state';
-import { notificationPermission, setupNotifications } from '@/notifications';
-import { colors, fonts } from '@/theme';
+import { useTracker } from '@/data/tracker';
+import { updateSettings } from '@/db/actions';
+import { runEffects } from '@/effects';
+import { notificationPermission, openExactAlarmSettings, setupNotifications } from '@/notifications';
+import { hasUsageAccess, openUsageAccessSettings, screenTimeAvailable } from '@/screen-time';
+import { syncScreenTime } from '@/screen-time-sync';
+import { Button, Card, Screen, Stepper, SwitchRow, T } from '@/ui';
 
-const URGENT_OPTIONS = [
-  { value: 'off', label: 'Off' },
-  { value: 'rare', label: 'Rare' },
-  { value: 'sometimes', label: 'Sometimes' },
-  { value: 'often', label: 'Often' },
-] as const;
-
-export default function SettingsScreen() {
-  const player = usePlayerState();
-  const world = useWorld();
-  const [name, setName] = useState(player?.settings.playerName ?? '');
-  const [notifOk, setNotifOk] = useState<boolean | null>(null);
+export default function Settings() {
+  const data = useTracker();
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [usage, setUsage] = useState(hasUsageAccess);
 
   useEffect(() => {
-    notificationPermission().then(setNotifOk);
+    notificationPermission().then(setAllowed);
   }, []);
-
-  if (!player) return null;
-  const s = player.settings;
+  if (!data) return null;
+  const s = data.settings;
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenHeader title="SETTINGS" />
-
-        <SystemWindow title="PLAYER">
-          <SysText variant="label" style={{ fontSize: 13 }}>
-            NAME
-          </SysText>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            onEndEditing={() => name.trim() && updateSettings({ playerName: name.trim() })}
-            style={styles.input}
-            accessibilityLabel="Player name"
+    <Screen title="Settings">
+      <Card>
+        <T variant="label">Notifications</T>
+        <T variant="caption">
+          {allowed === null ? '' : allowed ? 'Allowed.' : 'Not allowed: reminders cannot show.'} For reminders on the exact minute (meds), also allow
+          &quot;Alarms &amp; reminders&quot; for this app.
+        </T>
+        {allowed === false ? (
+          <Button
+            label="Allow notifications"
+            onPress={async () => {
+              const ok = await setupNotifications();
+              setAllowed(ok);
+              if (!ok) Linking.openSettings();
+              else runEffects();
+            }}
           />
-        </SystemWindow>
-
-        <SystemWindow title="TIME">
-          <HourStepper
-            label="Daily reset"
-            hint="When a new Daily Quest begins"
-            value={s.resetHour}
-            onChange={(v) => updateSettings({ resetHour: v })}
-          />
-          <HourStepper
-            label="Quest arrival"
-            hint="Morning notification"
-            value={s.morningHour}
-            onChange={(v) => updateSettings({ morningHour: v })}
-          />
-          <HourStepper
-            label="Penalty warning"
-            hint="If goals remain"
-            value={s.warningHour}
-            onChange={(v) => updateSettings({ warningHour: v })}
-          />
-          <View style={styles.tzRow}>
-            <View style={{ flex: 1 }}>
-              <SysText style={{ fontSize: 14, color: colors.text }}>Time zone</SysText>
-              <SysText variant="caption">{s.timeZone}</SysText>
-            </View>
-            {s.timeZone !== deviceTimeZone() ? (
-              <SysButton label="USE PHONE'S" variant="ghost" onPress={() => updateSettings({ timeZone: deviceTimeZone() })} />
-            ) : null}
-          </View>
-        </SystemWindow>
-
-        <SystemWindow title="FEEDBACK">
-          <View style={styles.tzRow}>
-            <View style={{ flex: 1 }}>
-              <SysText style={{ fontSize: 14, color: colors.text }}>Sound effects</SysText>
-              <SysText variant="caption">System chimes, level-up and penalty alarms</SysText>
-            </View>
-            <Switch
-              value={s.soundOn}
-              onValueChange={(v) => updateSettings({ soundOn: v })}
-              trackColor={{ true: colors.borderDone, false: colors.borderMuted }}
-              thumbColor={s.soundOn ? colors.cyan : colors.textMuted}
-              accessibilityLabel="Sound effects"
-            />
-          </View>
-          <View style={styles.tzRow}>
-            <View style={{ flex: 1 }}>
-              <SysText style={{ fontSize: 14, color: colors.text }}>Surprise rewards</SysText>
-              <SysText variant="caption">Random loot drops and Critical Clears</SysText>
-            </View>
-            <Switch
-              value={s.surprisesOn}
-              onValueChange={(v) => updateSettings({ surprisesOn: v })}
-              trackColor={{ true: colors.borderDone, false: colors.borderMuted }}
-              thumbColor={s.surprisesOn ? colors.cyan : colors.textMuted}
-              accessibilityLabel="Surprise rewards"
-            />
-          </View>
-          <View style={{ gap: 8 }}>
-            <View>
-              <SysText style={{ fontSize: 14, color: colors.text }}>Urgent Quests</SysText>
-              <SysText variant="caption">Optional surprise micro-quests between your reminder hours. Never penalised.</SysText>
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {URGENT_OPTIONS.map((o) => (
-                <Chip
-                  key={o.value}
-                  label={o.label}
-                  selected={s.urgentFrequency === o.value}
-                  onPress={() => updateSettings({ urgentFrequency: o.value })}
-                  accessibilityLabel={`Urgent Quests: ${o.label}`}
-                />
-              ))}
-            </View>
-          </View>
-          <SysButton label="HOW THE SYSTEM WORKS" variant="ghost" onPress={() => router.push('/guide')} />
-        </SystemWindow>
-
-        <TestWorldPanel />
-        {world === 'real' ? <SyncPanel /> : null}
-
-        <SoundPanel />
-
-        <SystemWindow title="NOTIFICATIONS">
-          <SysText>
-            {notifOk === null ? 'Checking…' : notifOk ? 'System messages are enabled.' : 'System messages are blocked.'}
-          </SysText>
-          {notifOk === false ? (
-            <SysButton
-              label="ENABLE"
-              onPress={async () => {
-                const ok = await setupNotifications();
-                setNotifOk(ok);
-                if (!ok) Linking.openSettings();
-              }}
-            />
-          ) : null}
-        </SystemWindow>
-
-        {__DEV__ ? (
-          <SystemWindow title="DEV TOOLS" variant="danger">
-            <SysText variant="caption">Only visible in development builds.</SysText>
-            <SysButton label="SIMULATE A MISSED DAY" variant="danger" onPress={() => devSimulateMissedDay()} />
-          </SystemWindow>
         ) : null}
-      </ScrollView>
-    </SafeAreaView>
+        {Platform.OS === 'android' ? <Button label="Allow exact reminders" variant="secondary" onPress={openExactAlarmSettings} /> : null}
+      </Card>
+
+      <Card>
+        <T variant="label">Day</T>
+        <Stepper
+          label={`New day starts at ${s.resetHour}:00`}
+          value={s.resetHour}
+          min={0}
+          max={6}
+          onChange={(h) => updateSettings({ resetHour: h })}
+        />
+        <T variant="caption">Checks before this hour count for the day before (for late nights).</T>
+      </Card>
+
+      {screenTimeAvailable() ? (
+        <Card>
+          <T variant="label">Screen time</T>
+          <T variant="caption">
+            {usage ? 'Usage access is on. Screen-time limit items fill in by themselves.' : 'Screen-time limit items need Usage access (read on this phone only).'}
+          </T>
+          <Button
+            label={usage ? 'Refresh now' : 'Allow usage access'}
+            variant="secondary"
+            onPress={async () => {
+              if (!usage) {
+                openUsageAccessSettings();
+                return;
+              }
+              setUsage(hasUsageAccess());
+              await syncScreenTime();
+            }}
+          />
+        </Card>
+      ) : null}
+
+      <SyncPanel />
+
+      <Card>
+        <T variant="label">AI weekly summary</T>
+        <SwitchRow
+          label="Weekly summary"
+          hint="When you open the app on a Sunday, your server writes a short summary of the last 7 days (needs sync)."
+          value={s.aiReport}
+          onChange={(v) => updateSettings({ aiReport: v })}
+        />
+        <SwitchRow
+          label="Let it read my journal"
+          hint="Off: only item names, notes and numbers are sent."
+          value={s.aiReadsWriting}
+          onChange={(v) => updateSettings({ aiReadsWriting: v })}
+        />
+      </Card>
+
+      <T variant="small" style={{ textAlign: 'center' }}>
+        Questline {Constants.expoConfig?.version ?? ''}
+      </T>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 22 },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: colors.borderMuted,
-    backgroundColor: colors.panelRow,
-    color: colors.text,
-    paddingHorizontal: 12,
-    fontFamily: fonts.body,
-    fontSize: 15,
-  },
-  tzRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-});

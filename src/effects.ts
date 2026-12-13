@@ -1,0 +1,62 @@
+// What happens after any data change: replan reminders, redraw the widget, and
+// sync a moment later. Debounced, so a burst of writes costs one run.
+import * as Notifications from 'expo-notifications';
+
+import { check, getSettings, onDataChanged, todayKey } from '@/db/actions';
+import { loadRecent, toItem } from '@/db/queries';
+import { dayKey, planReminders } from '@/engine';
+import { applyReminderPlan, claimResponse, DONE_ACTION, QUIET_CHANNEL, SNOOZE_ACTION, snooze } from '@/notifications';
+import { getSession, syncNow } from '@/sync/engine';
+import { refreshWidget } from '@/widget/refresh';
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+
+export async function replanReminders() {
+  const s = await getSettings();
+  const tz = s?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const today = await todayKey();
+  const { items, checks } = await loadRecent(today);
+  const plan = planReminders({ items: items.map(toItem), checks, now: new Date(), dayOf: (d) => dayKey(d, tz, s?.resetHour ?? 0) });
+  await applyReminderPlan(plan);
+}
+
+/** Runs the effects now (awaited), e.g. at startup or from a background task. */
+export async function runEffects() {
+  await Promise.all([replanReminders().catch(() => {}), refreshWidget()]);
+}
+
+onDataChanged(() => {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    runEffects();
+  }, 300);
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    syncTimer = null;
+    if (await getSession()) syncNow();
+  }, 4000);
+});
+
+/** A notification button was pressed (in the app, or in the background). */
+export async function handleNotificationResponse(r: Notifications.NotificationResponse) {
+  const id = r.notification.request.identifier;
+  const action = r.actionIdentifier;
+  if (action !== DONE_ACTION && action !== SNOOZE_ACTION) return;
+  if (!claimResponse(id, action)) return;
+  const itemId = String(r.notification.request.content.data?.itemId ?? '');
+  await Notifications.dismissNotificationAsync(id).catch(() => {});
+  if (!itemId) return;
+  if (action === SNOOZE_ACTION) {
+    await snooze(itemId, r.notification.request.content.title ?? 'Reminder', r.notification.request.content.body ?? '');
+    return;
+  }
+  await check(itemId);
+  // The headless task may end before the debounce fires: run the effects now.
+  await runEffects();
+  await Notifications.scheduleNotificationAsync({
+    content: { title: `✓ ${r.notification.request.content.title ?? 'Done'}`, body: 'Checked off.' },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: QUIET_CHANNEL },
+  }).catch(() => {});
+}

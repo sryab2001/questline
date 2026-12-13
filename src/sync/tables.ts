@@ -29,20 +29,10 @@ export const SYNC_TABLES: SyncTable[] = [
     toRemoteId: (_id, userId) => `settings-${userId}`,
     toLocalId: () => 'settings',
   },
-  table('habits', schema.habits),
-  table('logs', schema.logs),
-  table('day_results', schema.dayResults),
-  table('stat_allocations', schema.statAllocations),
-  table('store_items', schema.storeItems),
-  table('purchases', schema.purchases),
-  table('skill_uses', schema.skillUses),
-  table('unlocks', schema.unlocks),
-  table('class_quests', schema.classQuests),
-  table('checkins', schema.checkins),
-  table('events', schema.events),
-  table('routines', schema.routines),
+  table('lists', schema.lists),
+  table('items', schema.items),
+  table('checks', schema.checks),
   table('journal', schema.journal),
-  table('cards', schema.cards),
 ];
 
 const SKIP = new Set(['dirty']);

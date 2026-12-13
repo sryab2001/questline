@@ -121,14 +121,12 @@ if [[ ! -f "$ENV_FILE" ]]; then
 # Questline server settings. After editing, apply with:
 #   cd ~/questline-server/docker && sudo docker compose up -d
 #
-# Weekly AI report (https://console.groq.com/keys). Leave empty to turn it off.
+# Weekly AI summary (https://console.groq.com/keys). Leave empty to turn it off.
 GROQ_API_KEY=
 # GROQ_MODEL=llama-3.3-70b-versatile
-# Cron for the Sunday report, in UTC (default: Sundays 13:30 UTC).
-# QUESTLINE_REPORT_CRON=30 13 * * 0
 EOF_ENV
   chmod 600 "$ENV_FILE"
-  echo "==> Created $ENV_FILE (add GROQ_API_KEY there to turn on the weekly AI report)"
+  echo "==> Created $ENV_FILE (add GROQ_API_KEY there to turn on the weekly AI summary)"
 fi
 
 cat >"$HERE/.env" <<EOF

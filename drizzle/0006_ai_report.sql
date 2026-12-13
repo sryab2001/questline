@@ -1,1 +1,0 @@
-ALTER TABLE `settings` ADD `ai_report` integer DEFAULT false NOT NULL;

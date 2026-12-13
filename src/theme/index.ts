@@ -1,64 +1,65 @@
-// Colours and type taken from the design mockups.
+import { useColorScheme } from 'react-native';
 
-export const colors = {
-  bg: '#050912',
-  bgDeep: '#020409',
-  tabBar: '#070d18',
-  panel: '#0a1a2e',
-  panelRow: '#0b1c31',
-  panelRowDone: '#0d2440',
-  track: '#0f2238',
+export interface Palette {
+  bg: string;
+  card: string;
+  cardPressed: string;
+  text: string;
+  muted: string;
+  faint: string;
+  border: string;
+  accent: string;
+  accentSoft: string;
+  onAccent: string;
+  done: string;
+  doneSoft: string;
+  partial: string;
+  partialSoft: string;
+  danger: string;
+  dangerSoft: string;
+}
 
-  border: '#3fb8ff',
-  borderMuted: '#1d3d5c',
-  borderDone: '#2a7fb5',
-  bracket: '#bfeaff',
-
-  cyan: '#5cd0ff',
-  text: '#e6f6ff',
-  textSoft: '#cfe9f8',
-  textMuted: '#9cc3dc',
-  textDone: '#7fa3bb',
-
-  danger: '#ff4d5e',
-  dangerSoft: '#ff7a87',
-  dangerPanel: '#1e0a10',
-  dangerBracket: '#ffc2c8',
-
-  gold: '#ffc857',
-  goldPanel: '#15110a',
-  goldBracket: '#ffe2a3',
-
-  epic: '#b98cff',
-  epicPanel: '#110e1d',
-  epicBracket: '#e2d4ff',
-} as const;
-
-export type WindowVariant = 'system' | 'danger' | 'gold' | 'epic';
-
-export const windowPalette: Record<
-  WindowVariant,
-  { panel: string; border: string; bracket: string; glow: string; accent: string }
-> = {
-  system: { panel: colors.panel, border: colors.border, bracket: colors.bracket, glow: '63,184,255', accent: colors.cyan },
-  danger: {
-    panel: colors.dangerPanel,
-    border: colors.danger,
-    bracket: colors.dangerBracket,
-    glow: '255,77,94',
-    accent: colors.dangerSoft,
-  },
-  gold: { panel: colors.goldPanel, border: colors.gold, bracket: colors.goldBracket, glow: '255,200,87', accent: colors.gold },
-  epic: { panel: colors.epicPanel, border: colors.epic, bracket: colors.epicBracket, glow: '185,140,255', accent: colors.epic },
+const light: Palette = {
+  bg: '#f5f6f8',
+  card: '#ffffff',
+  cardPressed: '#eef0f3',
+  text: '#15171c',
+  muted: '#646a75',
+  faint: '#a3a8b1',
+  border: '#e3e6ea',
+  accent: '#3563e9',
+  accentSoft: '#e7edfd',
+  onAccent: '#ffffff',
+  done: '#16a34a',
+  doneSoft: '#dcf5e4',
+  partial: '#d48806',
+  partialSoft: '#fcefd6',
+  danger: '#d92d20',
+  dangerSoft: '#fde4e1',
 };
 
-export const fonts = {
-  displayMedium: 'Rajdhani_500Medium',
-  displaySemi: 'Rajdhani_600SemiBold',
-  display: 'Rajdhani_700Bold',
-  body: 'Inter_400Regular',
-  bodyMedium: 'Inter_500Medium',
-  bodySemi: 'Inter_600SemiBold',
-} as const;
+const dark: Palette = {
+  bg: '#0e0f12',
+  card: '#1a1c20',
+  cardPressed: '#24262b',
+  text: '#f1f2f4',
+  muted: '#9aa0aa',
+  faint: '#5d626b',
+  border: '#2a2d33',
+  accent: '#6b93ff',
+  accentSoft: '#1d2742',
+  onAccent: '#0e0f12',
+  done: '#3fb950',
+  doneSoft: '#16301e',
+  partial: '#e3a008',
+  partialSoft: '#33290f',
+  danger: '#f26b5e',
+  dangerSoft: '#3a1c1a',
+};
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 } as const;
+export function useColors(): Palette {
+  return useColorScheme() === 'dark' ? dark : light;
+}
+
+export const radius = { card: 16, control: 12, pill: 999 };
+export const space = { screen: 16, gap: 12 };
