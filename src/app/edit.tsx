@@ -6,7 +6,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { ICONS, iconOf } from '@/components/item-look';
 import { TimeInput } from '@/components/time-input';
 import { useTracker } from '@/data/tracker';
-import { deleteItem, type ItemInput, saveItem, setArchived } from '@/db/actions';
+import { addList, deleteItem, type ItemInput, saveItem, setArchived } from '@/db/actions';
 import { type Aim, hm, type ItemKind, minutesOf, type Period, type Reminders, scheduleText, WEEKDAYS, weekdaysOf } from '@/engine';
 import { screenTimeAvailable } from '@/screen-time';
 import { alpha, colorKeys, ITEM_COLORS, itemColor, useColors } from '@/theme';
@@ -32,14 +32,16 @@ const PLACEHOLDER: Record<ItemKind, string> = {
 
 /** Add or edit an item. Params: id (to edit) or listId (to add into). */
 export default function EditItem() {
-  const { id, listId } = useLocalSearchParams<{ id?: string; listId?: string }>();
+  const { id, listId, name: suggested } = useLocalSearchParams<{ id?: string; listId?: string; name?: string }>();
   const data = useTracker();
   const c = useColors();
   const existing = id ? data?.byId.get(id) : undefined;
   const ex = existing?.item;
-  const [name, setName] = useState(ex?.name ?? '');
+  const [name, setName] = useState(ex?.name ?? suggested ?? '');
   const [note, setNote] = useState(ex?.note ?? '');
-  const [list, setList] = useState(existing?.row.listId ?? listId ?? data?.lists[0]?.id ?? '');
+  // Items live on item lists; Log pages hold entries instead.
+  const itemLists = data?.lists.filter((l) => l.kind !== 'log') ?? [];
+  const [list, setList] = useState(existing?.row.listId ?? (itemLists.some((l) => l.id === listId) ? listId : undefined) ?? itemLists[0]?.id ?? '');
   const [kind, setKind] = useState<ItemKind>(ex?.kind ?? 'count');
   const [color, setColor] = useState(ex?.color ?? colorKeys[(data?.byId.size ?? 0) % colorKeys.length]);
   const [icon, setIcon] = useState(ex?.icon ?? '');
@@ -80,7 +82,9 @@ export default function EditItem() {
   };
 
   const save = async () => {
-    const saved = await saveItem(id ?? null, input);
+    // A phone with only Log pages gets a "Habits" list for its first item.
+    const listId = list || (await addList('Habits'));
+    const saved = await saveItem(id ?? null, { ...input, listId });
     if (id) router.back();
     else router.replace({ pathname: '/item/[id]', params: { id: saved } });
   };
@@ -189,10 +193,10 @@ export default function EditItem() {
         </Card>
       </Section>
 
-      {data.lists.length > 1 ? (
+      {itemLists.length > 1 ? (
         <Section title="List">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {data.lists.map((l) => (
+            {itemLists.map((l) => (
               <Chip key={l.id} label={l.name} selected={list === l.id} onPress={() => setList(l.id)} />
             ))}
           </View>
@@ -329,7 +333,7 @@ export default function EditItem() {
       ) : null}
 
       <View style={{ gap: 10 }}>
-        <Button label={id ? 'Save' : 'Add'} color={tint} onPress={save} disabled={!name.trim() || !list} />
+        <Button label={id ? 'Save' : 'Add'} color={tint} onPress={save} disabled={!name.trim()} />
         {id && ex ? (
           <>
             <Button

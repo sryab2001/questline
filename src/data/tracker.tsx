@@ -3,8 +3,8 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
-import type { CheckRow, ItemRow, JournalRow, ListRow, SettingsRow, TopicRow } from '@/db/actions';
-import { checksQuery, itemsQuery, journalQuery, listsQuery, settingsQuery, toCheck, toItem, topicsQuery, toTopic } from '@/db/queries';
+import type { CheckRow, EntryRow, ItemRow, JournalRow, ListRow, SettingsRow, TagRow, TopicRow } from '@/db/actions';
+import { checksQuery, entriesQuery, itemsQuery, journalQuery, listsQuery, settingsQuery, tagsQuery, toCheck, toItem, topicsQuery, toTopic } from '@/db/queries';
 import {
   type Check,
   dayKey,
@@ -41,6 +41,10 @@ export interface TrackerData {
   inList: (listId: string) => TrackedItem[];
   checkRows: CheckRow[];
   journal: JournalRow[];
+  tags: TagRow[];
+  tagById: Map<string, TagRow>;
+  /** Log entries of a Log page, oldest first. */
+  entriesIn: (listId: string) => EntryRow[];
   dayOf: (d: Date) => DayKey;
 }
 
@@ -62,6 +66,8 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   const { data: checkRows } = useLiveQuery(checksQuery());
   const { data: journal } = useLiveQuery(journalQuery());
   const { data: topicRows } = useLiveQuery(topicsQuery());
+  const { data: tagRows } = useLiveQuery(tagsQuery());
+  const { data: entryRows } = useLiveQuery(entriesQuery());
   const now = useNow();
 
   const value = useMemo<TrackerData | null>(() => {
@@ -103,9 +109,12 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       inList: (listId) => all.filter((t) => t.row.listId === listId && !t.row.archived),
       checkRows,
       journal: [...journal].sort((a, b) => (a.day < b.day ? 1 : -1)),
+      tags: tagRows,
+      tagById: new Map(tagRows.map((t) => [t.id, t])),
+      entriesIn: (listId) => entryRows.filter((e) => e.listId === listId),
       dayOf,
     };
-  }, [settingsRows, lists, itemRows, checkRows, journal, topicRows, now]);
+  }, [settingsRows, lists, itemRows, checkRows, journal, topicRows, tagRows, entryRows, now]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

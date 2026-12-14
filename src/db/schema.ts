@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Every synced table shares these columns. Ids are client-generated UUIDv7s so
 // rows can be created offline and pushed to the server later.
@@ -23,6 +23,8 @@ export const settings = sqliteTable('settings', {
   aiReport: integer('ai_report', { mode: 'boolean' }).notNull().default(false),
   /** The AI summary may read journal text (otherwise numbers and names only). */
   aiReadsWriting: integer('ai_reads_writing', { mode: 'boolean' }).notNull().default(false),
+  /** Evening "anything else you did today?" nudge for Log pages, "HH:MM"; '' = off. */
+  logNudgeAt: text('log_nudge_at').notNull().default(''),
 });
 
 /** A page on the home screen: "Habits", "Meds", … */
@@ -30,7 +32,40 @@ export const lists = sqliteTable('lists', {
   ...syncColumns,
   name: text('name').notNull(),
   sortOrder: integer('sort_order').notNull().default(0),
+  /** 'items': things to track. 'log': a done list, things you did, one entry at a time. */
+  kind: text('kind', { enum: ['items', 'log'] })
+    .notNull()
+    .default('items'),
 });
+
+/** Categories for log entries ("Home", "Family"), with a colour. Shared by all Log pages. */
+export const tags = sqliteTable('tags', {
+  ...syncColumns,
+  name: text('name').notNull(),
+  color: text('color').notNull().default('blue'),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+/** One thing done, on a Log page: "Cooked lunch", "Walk 3.2 km", "Paid EB bill ₹1,240". */
+export const entries = sqliteTable(
+  'entries',
+  {
+    ...syncColumns,
+    listId: text('list_id').notNull(),
+    /** When it was done (epoch ms). */
+    at: integer('at').notNull(),
+    /** The day it counts for (reset hour applied). */
+    day: text('day').notNull(),
+    text: text('text').notNull(),
+    /** '' = no tag. */
+    tagId: text('tag_id').notNull().default(''),
+    /** Optional amount with its unit: 3.2 km, 1240 ₹. */
+    amount: real('amount'),
+    unit: text('unit').notNull().default(''),
+    note: text('note').notNull().default(''),
+  },
+  (t) => [index('entries_day_idx').on(t.day), index('entries_list_idx').on(t.listId)],
+);
 
 /** Something to track: a habit, a med, a screen-time limit, a "time since", or a set of topics to learn. */
 export const items = sqliteTable(

@@ -33,6 +33,8 @@ export const SYNC_TABLES: SyncTable[] = [
   table('items', schema.items),
   table('checks', schema.checks),
   table('topics', schema.topics),
+  table('tags', schema.tags),
+  table('entries', schema.entries),
   table('journal', schema.journal),
 ];
 

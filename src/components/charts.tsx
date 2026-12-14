@@ -53,14 +53,14 @@ export function monthStart(day: DayKey, offset = 0): DayKey {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 }
 
-function monthGrid(first: DayKey): (DayKey | null)[] {
+export function monthGrid(first: DayKey): (DayKey | null)[] {
   const lead = (weekday(first) + 6) % 7; // Monday first
   const cells: (DayKey | null)[] = [...Array(lead).fill(null), ...Array.from({ length: monthDays(first) }, (_, i) => addDays(first, i))];
   while (cells.length % 7) cells.push(null);
   return cells;
 }
 
-const WEEK_HEAD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+export const WEEK_HEAD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** A month where each day is a ring that fills toward the goal; a full day is a solid dot with a tick. */
 export function MonthRings({ item, totals, today, color, first, onMonth }: { item: Item; totals: Map<DayKey, number>; today: DayKey; color: string; first: DayKey; onMonth: (offset: number) => void }) {

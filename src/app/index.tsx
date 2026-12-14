@@ -5,10 +5,11 @@ import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from 'reac
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ItemRow } from '@/components/item-row';
+import { LogPage } from '@/components/log-page';
 import { useAutoSummary } from '@/data/summary';
 import { type TrackerData, useTracker } from '@/data/tracker';
 import { readMeta, writeMeta } from '@/db/client';
-import { addStarterLists, type ListRow } from '@/db/actions';
+import { addStarterLists, addStarterLog, type ListRow } from '@/db/actions';
 import { addDays, dayStatus, scheduledOn, totalsByDay, weekStart } from '@/engine';
 import { fonts, space, useColors } from '@/theme';
 import { Button, IconButton, Ring, T } from '@/ui';
@@ -109,7 +110,7 @@ export default function Home() {
             writeMeta(PAGE_KEY, String(i));
           }
         }}
-        renderItem={({ item: list }) => <ListPage list={list} data={data} width={width} />}
+        renderItem={({ item: list }) => (list.kind === 'log' ? <LogPage list={list} data={data} width={width} /> : <ListPage list={list} data={data} width={width} />)}
       />
     </SafeAreaView>
   );
@@ -125,11 +126,12 @@ function Welcome() {
         </View>
         <T variant="large">Track what matters, simply</T>
         <T muted>
-          Lists are pages you swipe between. Count your meds and habits, see how long it&apos;s been since a haircut, and tick off what you&apos;re learning.
+          Lists are pages you swipe between. Count your meds and habits, see how long it&apos;s been since a haircut, tick off what you&apos;re learning, or simply note down what you got done.
         </T>
       </View>
       <Button label="Start with Habits, Meds and Self care" onPress={addStarterLists} />
-      <Button label="Make my own lists" variant="secondary" onPress={() => router.push('/lists')} />
+      <Button label="Just a log of what I do each day" variant="secondary" onPress={addStarterLog} />
+      <Button label="Make my own lists" variant="ghost" onPress={() => router.push('/lists')} />
       <Button label="Restore from my server" variant="ghost" onPress={() => router.push('/settings')} />
     </SafeAreaView>
   );

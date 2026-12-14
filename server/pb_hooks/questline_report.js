@@ -26,7 +26,7 @@ function list(collection, filter, sort, limit, params) {
 
 const PROMPTS = {
   week: [
-    'You write a short weekly summary for a personal habit and medication tracker. The data is the last 7 full days, per item: kept days (or weeks) against the week before, current and longest streak, checks per day and usual check times; sometimes average mood/energy (1-5) and journal notes.',
+    'You write a short weekly summary for a personal habit and medication tracker. The data is the last 7 full days, per item: kept days (or weeks) against the week before, current and longest streak, checks per day and usual check times; sometimes average mood/energy (1-5) and journal notes. It may also have a done list ("log"): how many things the person did this week against the week before, counts and totals per tag, what they did most often and their busiest day. Acknowledge what they got done, warmly and specifically. If there are no items, write about the done list only.',
     'Voice: plain, warm, direct, like a good coach. No emojis, no hype, no guilt.',
     'Structure, in Markdown-free plain text with short paragraphs:',
     '1. One or two sentences on the week overall.',
@@ -49,6 +49,7 @@ function allowsWriting(userId) {
 /** Validates the numbers the app sent; returns a clean copy, or null if unusable. */
 function cleanInput(userId, input) {
   if (!input || typeof input !== 'object' || input.period !== 'week' || !input.to || !Array.isArray(input.items)) return null;
+  if (!input.items.length && !input.log) return null;
   const copy = JSON.parse(JSON.stringify(input));
   if (!allowsWriting(userId)) delete copy.playerWriting;
   if (JSON.stringify(copy).length > MAX_INPUT_CHARS) {

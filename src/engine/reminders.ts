@@ -9,6 +9,24 @@ export interface PlannedReminder {
   at: number;
   title: string;
   body: string;
+  /** 'log': the evening Log nudge (no Done/Snooze buttons; a tap opens the app). */
+  kind?: 'log';
+}
+
+/** The evening "anything else you did today?" nudge, for the next few days. */
+export function planLogNudges(time: string, now: Date, todayCount: number, horizonDays = 4): PlannedReminder[] {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return [];
+  const out: PlannedReminder[] = [];
+  for (let i = 0; i < horizonDays; i++) {
+    const base = new Date(now);
+    base.setDate(base.getDate() + i);
+    const when = at(base, minutesOf(time)).getTime();
+    if (when <= now.getTime()) continue;
+    const body =
+      i === 0 && todayCount > 0 ? `You've logged ${todayCount} thing${todayCount === 1 ? '' : 's'} today. Anything else?` : 'Note down what you got done today.';
+    out.push({ itemId: 'log-nudge', at: when, title: 'What did you do today?', body, kind: 'log' });
+  }
+  return out;
 }
 
 export interface PlanInput {

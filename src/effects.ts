@@ -1,10 +1,13 @@
 // What happens after any data change: replan reminders, redraw the widget, and
 // sync a moment later. Debounced, so a burst of writes costs one run.
+import { and, eq, isNull } from 'drizzle-orm';
 import * as Notifications from 'expo-notifications';
 
 import { check, getSettings, onDataChanged, todayKey } from '@/db/actions';
+import { db } from '@/db/client';
 import { loadRecent, toItem } from '@/db/queries';
-import { dayKey, planReminders } from '@/engine';
+import { entries, lists } from '@/db/schema';
+import { dayKey, planLogNudges, planReminders } from '@/engine';
 import { applyReminderPlan, claimResponse, DONE_ACTION, QUIET_CHANNEL, SNOOZE_ACTION, snooze } from '@/notifications';
 import { getSession, syncNow } from '@/sync/engine';
 import { refreshWidget } from '@/widget/refresh';
@@ -17,7 +20,15 @@ export async function replanReminders() {
   const tz = s?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = await todayKey();
   const { items, checks } = await loadRecent(today);
-  const plan = planReminders({ items: items.map(toItem), checks, now: new Date(), dayOf: (d) => dayKey(d, tz, s?.resetHour ?? 0) });
+  const now = new Date();
+  const plan = planReminders({ items: items.map(toItem), checks, now, dayOf: (d) => dayKey(d, tz, s?.resetHour ?? 0) });
+  if (s?.logNudgeAt) {
+    const logPages = await db.select({ id: lists.id }).from(lists).where(and(eq(lists.kind, 'log'), isNull(lists.deletedAt))).limit(1);
+    if (logPages.length) {
+      const todays = await db.select({ id: entries.id }).from(entries).where(and(eq(entries.day, today), isNull(entries.deletedAt)));
+      plan.push(...planLogNudges(s.logNudgeAt, now, todays.length));
+    }
+  }
   await applyReminderPlan(plan);
 }
 

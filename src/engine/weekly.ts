@@ -34,6 +34,8 @@ export interface WeeklyInput {
   from: DayKey;
   to: DayKey;
   items: WeeklyItem[];
+  /** Done lists ("Log" pages): what got done this week. */
+  log?: import('./log').LogWeek;
   mood?: { averageMood: number | null; averageEnergy: number | null; daysRated: number };
   playerWriting?: { journal: { day: DayKey; text: string }[] };
 }

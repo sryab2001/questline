@@ -6,7 +6,7 @@ import { type Aim, dayKey, type DayKey, type ItemKind, type Period, type PlanSub
 import { uuidv7 } from '@/lib/uuid';
 
 import { db } from './client';
-import { checks, items, journal, lists, settings, topics } from './schema';
+import { checks, entries, items, journal, lists, settings, tags, topics } from './schema';
 
 type Effect = () => void;
 let effect: Effect = () => {};
@@ -76,12 +76,19 @@ export async function addStarterLists() {
   effect();
 }
 
+/** A phone that only wants a done list: one Log page. */
+export async function addStarterLog() {
+  const anyList = await db.select({ id: lists.id }).from(lists).where(isNull(lists.deletedAt)).limit(1);
+  if (anyList.length) return;
+  await addList('Log', 'log');
+}
+
 export async function getSettings(): Promise<SettingsRow> {
   const [row] = await db.select().from(settings).where(eq(settings.id, 'settings'));
   return row;
 }
 
-export async function updateSettings(patch: Partial<Pick<SettingsRow, 'resetHour' | 'aiReport' | 'aiReadsWriting' | 'playerName' | 'timeZone'>>) {
+export async function updateSettings(patch: Partial<Pick<SettingsRow, 'resetHour' | 'aiReport' | 'aiReadsWriting' | 'playerName' | 'timeZone' | 'logNudgeAt'>>) {
   await db.update(settings).set({ ...patch, ...touched() }).where(eq(settings.id, 'settings'));
   effect();
 }
@@ -96,10 +103,11 @@ export async function todayKey(at = new Date()): Promise<DayKey> {
 
 export type ListRow = typeof lists.$inferSelect;
 
-export async function addList(name: string) {
+export async function addList(name: string, kind: 'items' | 'log' = 'items') {
   const all = await db.select({ sortOrder: lists.sortOrder }).from(lists).where(isNull(lists.deletedAt));
   const id = uuidv7();
-  await db.insert(lists).values({ id, ...stamps(), name: name.trim() || 'List', sortOrder: all.length ? Math.max(...all.map((l) => l.sortOrder)) + 1 : 0 });
+  await db.insert(lists).values({ id, ...stamps(), name: name.trim() || (kind === 'log' ? 'Log' : 'List'), kind, sortOrder: all.length ? Math.max(...all.map((l) => l.sortOrder)) + 1 : 0 });
+  if (kind === 'log') await ensureTags();
   effect();
   return id;
 }
@@ -120,6 +128,7 @@ export async function deleteList(id: string) {
   const now = new Date();
   const inside = await db.select({ id: items.id }).from(items).where(and(eq(items.listId, id), isNull(items.deletedAt)));
   for (const it of inside) await deleteItemRows(it.id, now);
+  await db.update(entries).set({ deletedAt: now, ...touched() }).where(and(eq(entries.listId, id), isNull(entries.deletedAt)));
   await db.update(lists).set({ deletedAt: now, ...touched() }).where(eq(lists.id, id));
   effect();
 }
@@ -345,6 +354,81 @@ export async function importSubjects(listId: string, subjects: PlanSubject[], co
     // SQLite caps the variables in one statement; insert in chunks.
     for (let i = 0; i < rows.length; i += 50) await db.insert(topics).values(rows.slice(i, i + 50));
   }
+  effect();
+}
+
+// ---------- log pages ----------
+
+export type TagRow = typeof tags.$inferSelect;
+export type EntryRow = typeof entries.$inferSelect;
+
+const STARTER_TAGS: [string, string][] = [
+  ['Home', 'orange'],
+  ['Family', 'pink'],
+  ['Health', 'green'],
+  ['Money', 'purple'],
+  ['Work', 'blue'],
+  ['Prayer', 'indigo'],
+];
+
+/** The first Log page brings a few tags to start with (rename or delete them freely). */
+async function ensureTags() {
+  const any = await db.select({ id: tags.id }).from(tags).limit(1);
+  if (any.length) return;
+  await db.insert(tags).values(STARTER_TAGS.map(([name, color], i) => ({ id: uuidv7(), ...stamps(), name, color, sortOrder: i })));
+}
+
+export async function saveTag(id: string | null, name: string, color: string) {
+  const values = { name: name.trim().slice(0, 100) || 'Tag', color };
+  if (id) await db.update(tags).set({ ...values, ...touched() }).where(eq(tags.id, id));
+  else {
+    const all = await db.select({ sortOrder: tags.sortOrder }).from(tags).where(isNull(tags.deletedAt));
+    await db.insert(tags).values({ id: uuidv7(), ...stamps(), ...values, sortOrder: all.length ? Math.max(...all.map((t) => t.sortOrder)) + 1 : 0 });
+  }
+  effect();
+}
+
+/** Deletes a tag; its entries stay, untagged. */
+export async function deleteTag(id: string) {
+  await db.update(entries).set({ tagId: '', ...touched() }).where(and(eq(entries.tagId, id), isNull(entries.deletedAt)));
+  await db.update(tags).set({ deletedAt: new Date(), ...touched() }).where(eq(tags.id, id));
+  effect();
+}
+
+export interface EntryInput {
+  text: string;
+  tagId: string;
+  amount: number | null;
+  unit: string;
+  note: string;
+  /** When it was done (epoch ms). */
+  at: number;
+}
+
+const entryValues = async (e: EntryInput) => ({
+  text: e.text.trim().slice(0, 300),
+  tagId: e.tagId,
+  amount: e.amount !== null && Number.isFinite(e.amount) && e.amount !== 0 ? Math.round(e.amount * 100) / 100 : null,
+  unit: e.amount ? e.unit.trim().slice(0, 20) : '',
+  note: e.note.trim().slice(0, 4000),
+  at: e.at,
+  day: await todayKey(new Date(e.at)),
+});
+
+export async function addEntry(listId: string, input: EntryInput) {
+  const id = uuidv7();
+  await db.insert(entries).values({ id, ...stamps(), listId, ...(await entryValues(input)) });
+  effect();
+  return id;
+}
+
+export async function updateEntry(id: string, input: EntryInput) {
+  await db.update(entries).set({ ...(await entryValues(input)), ...touched() }).where(eq(entries.id, id));
+  effect();
+}
+
+export async function deleteEntry(id: string) {
+  await db.update(entries).set({ deletedAt: new Date(), ...touched() }).where(eq(entries.id, id));
   effect();
 }
 

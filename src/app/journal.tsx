@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, View } from 'react-native';
 
@@ -26,7 +27,9 @@ const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(und
 /** An optional daily journal: a few lines, and how you felt. */
 export default function Journal() {
   const data = useTracker();
-  const [editing, setEditing] = useState<string | null>(null);
+  // Opened from the Log calendar for a past day.
+  const { day: asked } = useLocalSearchParams<{ day?: string }>();
+  const [editing, setEditing] = useState<string | null>(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : null);
   if (!data) return null;
   const day = editing ?? data.today;
   const entry = data.journal.find((j) => j.day === day);

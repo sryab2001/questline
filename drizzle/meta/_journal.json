@@ -15,6 +15,13 @@
       "when": 1797177525320,
       "tag": "0001_since_topics",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797261643675,
+      "tag": "0002_log",
+      "breakpoints": true
     }
   ]
 }

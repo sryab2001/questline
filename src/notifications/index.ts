@@ -85,7 +85,10 @@ export async function applyReminderPlan(plan: PlannedReminder[]) {
     if (have.has(id)) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: id,
-      content: { title: r.title, body: r.body, categoryIdentifier: REMINDER_CATEGORY, data: { itemId: r.itemId } },
+      content:
+        r.kind === 'log'
+          ? { title: r.title, body: r.body, data: { open: 'log' } }
+          : { title: r.title, body: r.body, categoryIdentifier: REMINDER_CATEGORY, data: { itemId: r.itemId } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: CHANNEL_ID },
     });
   }

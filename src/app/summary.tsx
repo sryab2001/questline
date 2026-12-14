@@ -39,7 +39,21 @@ export default function Summary() {
       <T variant="caption">
         {fmt(input.from)} – {fmt(input.to)}
       </T>
-      {input.items.length === 0 ? <T variant="caption">Nothing tracked for a full day yet.</T> : null}
+      {input.items.length === 0 && !input.log ? <T variant="caption">Nothing tracked for a full day yet.</T> : null}
+      {input.log ? (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <T variant="heading" style={{ flex: 1 }}>
+              Things done
+            </T>
+            <T variant="small">Log</T>
+          </View>
+          <T>
+            {input.log.thingsDone} this week, {input.log.weekBefore} the week before
+          </T>
+          <T variant="caption">{input.log.byTag.map((t) => [t.tag, ...t.totals, `${t.count}×`].join(' ')).join(' · ')}</T>
+        </Card>
+      ) : null}
       {input.items.map((it) => (
         <Card key={`${it.list}-${it.name}`}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
@@ -78,7 +92,7 @@ export default function Summary() {
           busy ? (
             <ActivityIndicator color={c.accent} />
           ) : (
-            <Button label={report ? 'Write a new one' : 'Write the summary'} onPress={ask} disabled={input.items.length === 0} />
+            <Button label={report ? 'Write a new one' : 'Write the summary'} onPress={ask} disabled={input.items.length === 0 && !input.log} />
           )
         ) : (
           <Button label="Set up sync first" variant="ghost" onPress={() => router.push('/settings')} />

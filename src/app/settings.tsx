@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
 import { SyncPanel } from '@/components/sync-panel';
+import { TimeInput } from '@/components/time-input';
 import { useTracker } from '@/data/tracker';
 import { updateSettings } from '@/db/actions';
 import { runEffects } from '@/effects';
@@ -58,6 +59,23 @@ export default function Settings() {
           For meds on the exact minute, allow &quot;Alarms &amp; reminders&quot; for this app.
         </T>
       </Section>
+
+      {data.lists.some((l) => l.kind === 'log') ? (
+        <Section title="Log">
+          <Card style={{ gap: 12 }}>
+            <SwitchRow
+              label="Evening nudge"
+              hint="“What did you do today?”, with how many things you've logged. A tap opens Add to log."
+              value={!!s.logNudgeAt}
+              onChange={(v) => updateSettings({ logNudgeAt: v ? '20:30' : '' })}
+            />
+            {s.logNudgeAt ? <TimeInput label="At" value={s.logNudgeAt} onChange={(v) => updateSettings({ logNudgeAt: v })} /> : null}
+          </Card>
+          <Card style={{ paddingVertical: 4 }}>
+            <Row label="Tags" icon="tag-outline" iconColor={c.accent} first onPress={() => router.push('/tags')} />
+          </Card>
+        </Section>
+      ) : null}
 
       <Section title="Day">
         <Card>
