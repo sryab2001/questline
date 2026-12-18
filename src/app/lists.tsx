@@ -55,6 +55,9 @@ export default function Lists() {
                   label={`Move ${l.name} down`}
                   onPress={() => i < lists.length - 1 && reorderLists(move(lists.map((x) => x.id), i, 1))}
                 />
+                {l.kind !== 'log' ? (
+                  <IconButton icon="share-variant-outline" size={18} color={c.muted} label={`Share ${l.name} with family`} onPress={() => router.push({ pathname: '/family', params: { listId: l.id } })} />
+                ) : null}
                 <IconButton icon="trash-can-outline" size={18} color={c.danger} label={`Delete ${l.name}`} onPress={() => (l.kind === 'log' ? removeLog(l.id, l.name, logged) : remove(l.id, l.name, items.length + archived.length))} />
               </View>
             }>

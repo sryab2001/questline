@@ -3,13 +3,13 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import * as Notifications from 'expo-notifications';
 
-import { check, getSettings, onDataChanged, todayKey } from '@/db/actions';
+import { addEntry, check, getSettings, onDataChanged, todayKey } from '@/db/actions';
 import { db } from '@/db/client';
 import { loadRecent, toItem } from '@/db/queries';
 import { entries, lists } from '@/db/schema';
 import { dayKey, planLogNudges, planReminders } from '@/engine';
-import { notificationData } from '@/notifications/data';
-import { applyReminderPlan, claimResponse, DONE_ACTION, QUIET_CHANNEL, SNOOZE_ACTION, snooze } from '@/notifications';
+import { notificationData, splitLogText } from '@/notifications/data';
+import { applyReminderPlan, claimResponse, DONE_ACTION, LOG_ACTION, QUIET_CHANNEL, SNOOZE_ACTION, snooze } from '@/notifications';
 import { getSession, syncNow } from '@/sync/engine';
 import { refreshWidget } from '@/widget/refresh';
 
@@ -55,6 +55,7 @@ onDataChanged(() => {
 export async function handleNotificationResponse(r: Notifications.NotificationResponse) {
   const id = r.notification.request.identifier;
   const action = r.actionIdentifier;
+  if (action === LOG_ACTION) return logFromNotification(r);
   if (action !== DONE_ACTION && action !== SNOOZE_ACTION) return;
   const itemId = String(notificationData(r).itemId ?? '');
   // Without an item there's nothing to do; leave the notification up rather than lose it.
@@ -73,6 +74,23 @@ export async function handleNotificationResponse(r: Notifications.NotificationRe
   await runEffects().catch(() => {});
   await Notifications.scheduleNotificationAsync({
     content: { title: `✓ ${title}`, body: 'Checked off.' },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: QUIET_CHANNEL },
+  }).catch(() => {});
+}
+
+/** Text typed into the evening nudge: "Cooked, walked, temple" becomes three log entries. */
+async function logFromNotification(r: Notifications.NotificationResponse) {
+  const id = r.notification.request.identifier;
+  const parts = splitLogText(r.userText ?? '');
+  if (!parts.length || !claimResponse(id, LOG_ACTION)) return;
+  const [page] = await db.select({ id: lists.id }).from(lists).where(and(eq(lists.kind, 'log'), isNull(lists.deletedAt))).orderBy(lists.sortOrder).limit(1);
+  if (!page) return;
+  const now = Date.now();
+  for (const [i, text] of parts.entries()) await addEntry(page.id, { text, tagId: '', amount: null, unit: '', note: '', at: now + i });
+  await Notifications.dismissNotificationAsync(id).catch(() => {});
+  await runEffects().catch(() => {});
+  await Notifications.scheduleNotificationAsync({
+    content: { title: `✓ Logged ${parts.length === 1 ? parts[0] : `${parts.length} things`}`, body: parts.length > 1 ? parts.join(', ') : 'Added to your log.' },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: QUIET_CHANNEL },
   }).catch(() => {});
 }

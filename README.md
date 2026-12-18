@@ -11,6 +11,12 @@ A simple tracker for Android: habits, meds, self care and learning, in light and
 - **Log pages (a done list).** Write what you did, one line at a time ("Cooked lunch", "Walk 3.2 km", "Paid EB bill ₹1,240"). Things you log often become one-tap chips. Optional tags (Home, Family, Health…), amounts and notes. Today reads as a story with your tracker checks, and the day's journal sits underneath. Totals per week, month and year, by day and by tag; a calendar; "when did I last…" search; an optional evening nudge; and frequent entries can become habits.
 - **Reminders.** At fixed times, every X minutes between two times, or X minutes after your last check, until the day's goal is met. Each reminder has ✓ Done and Snooze buttons.
 - **History.** Every check keeps its time. Each item shows its current and longest streak (with dates), a 15-week heatmap, a month of rings and a year view, kept rates for 7 days, 30 days and all time, and today's check times. You can remove a check or add one you forgot.
+- **Med stock.** Track how many are left; each check uses some, and a refill reminder comes before they run out.
+- **Family.** Share a list (say, Meds) with someone on the same server. They see it live and read-only, and can get an evening alert if something's not done.
+- **Reminders keep going** even if you don't open the app: a background task replans them about hourly.
+- **Log from anywhere.** Type into the evening nudge ("Cooked, temple") or tap a chip on the home-screen widget.
+- **Export** checks, the log or the journal as CSV (for a doctor's visit, a spreadsheet, or a backup). **App lock** with fingerprint or PIN.
+- **Accounts.** Sign in or create an account with an invite code; "Forgot password?" works once the server has email set up.
 - **Each item has its own colour and icon.** The rest of the app stays black and white, following the phone's light or dark setting.
 - **Also:** a home-screen widget, an optional journal, and an optional weekly AI summary written on your own server.
 

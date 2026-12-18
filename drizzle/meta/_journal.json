@@ -22,6 +22,13 @@
       "when": 1797261643675,
       "tag": "0002_log",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797561441844,
+      "tag": "0003_stock",
+      "breakpoints": true
     }
   ]
 }

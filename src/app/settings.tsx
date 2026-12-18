@@ -1,11 +1,12 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
 import { SyncPanel } from '@/components/sync-panel';
 import { TimeInput } from '@/components/time-input';
 import { useTracker } from '@/data/tracker';
+import { appLockOn, setAppLock } from '@/lock/app-lock';
 import { updateSettings } from '@/db/actions';
 import { runEffects } from '@/effects';
 import { notificationPermission, openExactAlarmSettings, setupNotifications } from '@/notifications';
@@ -19,6 +20,7 @@ export default function Settings() {
   const c = useColors();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [usage, setUsage] = useState(hasUsageAccess);
+  const [lock, setLock] = useState(appLockOn);
 
   useEffect(() => {
     notificationPermission().then(setAllowed);
@@ -32,6 +34,8 @@ export default function Settings() {
         <Card style={{ paddingVertical: 4 }}>
           <Row label="Lists and order" icon="format-list-bulleted" iconColor={c.accent} first onPress={() => router.push('/lists')} />
           <Row label="Import a study plan" icon="file-import-outline" iconColor={c.accent} onPress={() => router.push('/import')} />
+          <Row label="Family" icon="account-heart-outline" iconColor={c.accent} onPress={() => router.push('/family')} />
+          <Row label="Export my data" icon="file-export-outline" iconColor={c.accent} onPress={() => router.push('/export')} />
         </Card>
       </Section>
 
@@ -76,6 +80,21 @@ export default function Settings() {
           </Card>
         </Section>
       ) : null}
+
+      <Section title="Privacy">
+        <Card>
+          <SwitchRow
+            label="App lock"
+            hint="Fingerprint, face or your phone's PIN to open the app. Reminder buttons and the widget still work."
+            value={lock}
+            onChange={async (on) => {
+              const err = await setAppLock(on);
+              if (err) Alert.alert('App lock', err);
+              setLock(appLockOn());
+            }}
+          />
+        </Card>
+      </Section>
 
       <Section title="Day">
         <Card>

@@ -14,6 +14,8 @@ export interface SyncTable {
   /** Local id → remote id (settings is a singleton locally, per-user remotely). */
   toRemoteId: (id: string, userId: string) => string;
   toLocalId: (id: string) => string;
+  /** Nullable number columns where 0 is a real value (stock): null is sent as -1. */
+  minusOneIsNull?: string[];
 }
 
 const same = (id: string) => id;
@@ -30,7 +32,7 @@ export const SYNC_TABLES: SyncTable[] = [
     toLocalId: () => 'settings',
   },
   table('lists', schema.lists),
-  table('items', schema.items),
+  { ...table('items', schema.items), minusOneIsNull: ['stock'] },
   table('checks', schema.checks),
   table('topics', schema.topics),
   table('tags', schema.tags),
@@ -51,7 +53,7 @@ export function toRemote(t: SyncTable, row: Record<string, unknown>, userId: str
     } else if (col.dataType === 'date') {
       body[col.name] = v instanceof Date ? v.getTime() : 0;
     } else if (v === null || v === undefined) {
-      body[col.name] = col.dataType === 'number' ? 0 : col.dataType === 'boolean' ? false : '';
+      body[col.name] = t.minusOneIsNull?.includes(key) ? -1 : col.dataType === 'number' ? 0 : col.dataType === 'boolean' ? false : '';
     } else {
       body[col.name] = v;
     }
@@ -69,6 +71,11 @@ export function toLocal(t: SyncTable, rec: PbRecord): Record<string, unknown> {
       continue;
     }
     const v = rec[col.name];
+    if (t.minusOneIsNull?.includes(key)) {
+      // A missing field (older server) or -1 means "not tracked"; 0 is a real value.
+      row[key] = v === undefined || v === null || v === '' || Number(v) < 0 ? null : Number(v);
+      continue;
+    }
     // PocketBase stores "no value" as 0 / ''; nullable columns get null back.
     const empty =
       v === undefined || v === null || v === '' || ((col.dataType === 'date' || col.dataType === 'number') && v === 0);

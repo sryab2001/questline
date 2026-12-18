@@ -118,7 +118,7 @@ async function runOnce() {
 
     const cursors = await getCursors();
     for (const t of SYNC_TABLES) {
-      const newest = await pull(client, t, cursors[t.name]);
+      const newest = await pull(client, t, session.userId, cursors[t.name]);
       if (newest) cursors[t.name] = newest;
     }
     await saveCursors(cursors);
@@ -157,9 +157,14 @@ async function push(client: PbClient, t: SyncTable, userId: string) {
   }
 }
 
-/** Downloads records changed since `since`. Returns the newest `updated` seen. */
-async function pull(client: PbClient, t: SyncTable, since?: string): Promise<string | undefined> {
-  const filter = since ? `updated >= "${since}"` : '';
+/**
+ * Downloads this user's records changed since `since`. Returns the newest `updated` seen.
+ * Filtered by owner: lists shared by family are readable too, but they're shown
+ * live on the Family screen, never copied into this phone's own lists.
+ */
+async function pull(client: PbClient, t: SyncTable, userId: string, since?: string): Promise<string | undefined> {
+  const owner = `owner = "${userId.replace(/[^a-z0-9]/gi, '')}"`;
+  const filter = since ? `${owner} && updated >= "${since}"` : owner;
   let newest = since;
 
   for (let page = 1; ; page++) {

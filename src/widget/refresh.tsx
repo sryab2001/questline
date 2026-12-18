@@ -2,11 +2,15 @@
 
 import { requestWidgetUpdate, type WidgetInfo } from 'react-native-android-widget';
 
-import { todayKey } from '@/db/actions';
-import { loadRecent, toItem } from '@/db/queries';
-import { scheduledOn, summarize } from '@/engine';
+import { and, asc, eq, gte, isNull } from 'drizzle-orm';
 
-import { TodayWidget, type WidgetRow, WidgetError } from './today-widget';
+import { todayKey } from '@/db/actions';
+import { db } from '@/db/client';
+import { loadRecent, toEntry, toItem } from '@/db/queries';
+import { entries, lists } from '@/db/schema';
+import { addDays, scheduledOn, suggestions, summarize } from '@/engine';
+
+import { TodayWidget, type WidgetChip, type WidgetRow, WidgetError } from './today-widget';
 
 // The provider name is kept from the first version so widgets already on the home screen keep working.
 export const WIDGET_NAME = 'DailyQuest';
@@ -36,10 +40,25 @@ export async function widgetRows(): Promise<WidgetRow[]> {
     });
 }
 
+/** One-tap log chips: the first Log page's most-logged things (ones without an amount). */
+export async function widgetChips(): Promise<WidgetChip[]> {
+  const [page] = await db.select({ id: lists.id }).from(lists).where(and(eq(lists.kind, 'log'), isNull(lists.deletedAt))).orderBy(asc(lists.sortOrder)).limit(1);
+  if (!page) return [];
+  const today = await todayKey();
+  const rows = await db
+    .select()
+    .from(entries)
+    .where(and(eq(entries.listId, page.id), isNull(entries.deletedAt), gte(entries.day, addDays(today, -90))));
+  return suggestions(rows.map(toEntry), today, 12)
+    .filter((s) => !s.unit)
+    .slice(0, 4)
+    .map((s) => ({ listId: page.id, text: s.text, tagId: s.tagId }));
+}
+
 export async function renderTodayWidget(info: Pick<WidgetInfo, 'height'>) {
   try {
     // Call the component directly so a failure is caught here, not later inside the library.
-    return TodayWidget({ rows: await widgetRows(), height: info.height });
+    return TodayWidget({ rows: await widgetRows(), chips: await widgetChips(), height: info.height });
   } catch (e) {
     return <WidgetError message={e instanceof Error ? e.message : String(e)} />;
   }

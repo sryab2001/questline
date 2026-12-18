@@ -110,6 +110,15 @@ export class PbClient {
     return this.request<PbRecord>('PATCH', `/api/collections/${collection}/records/${encodeURIComponent(id)}`, body);
   }
 
+  remove(collection: string, id: string) {
+    return this.request<null>('DELETE', `/api/collections/${collection}/records/${encodeURIComponent(id)}`);
+  }
+
+  /** Password reset email (needs email set up on the server). Always succeeds, so it can't reveal accounts. */
+  requestPasswordReset(email: string) {
+    return this.request<null>('POST', '/api/collections/users/request-password-reset', { email });
+  }
+
   /** A custom server endpoint (e.g. the weekly report), with a longer timeout. */
   call<T>(method: string, path: string, body?: unknown, timeoutMs = 90_000) {
     return this.request<T>(method, path, body, undefined, timeoutMs);

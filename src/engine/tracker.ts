@@ -35,6 +35,10 @@ export interface Item {
   reminders: Reminders;
   startDay: DayKey;
   archived: boolean;
+  /** Count items: units left (null/undefined = not tracked), units per check, refill warning in days. */
+  stock?: number | null;
+  perCheck?: number;
+  lowDays?: number;
 }
 
 export interface Check {

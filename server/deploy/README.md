@@ -66,6 +66,26 @@ QUESTLINE_INVITE_CODES=pick-a-long-code
 
 Then apply it with `cd ~/questline-server/docker && sudo docker compose up -d`. In the app: **Create account**, with the server address, email, password and the code. Leave it empty to turn sign-up off; you can still create accounts in the dashboard. Sign-up attempts are limited to 5 per 10 minutes per IP address.
 
+## Password reset emails
+
+"Forgot password?" in the app asks the server to email a reset link. Turn it on in the dashboard (`https://questline.yourdomain.com/_/`):
+
+1. **Settings → Application:** set the Application URL to `https://questline.yourdomain.com`.
+2. **Settings → Mail settings:** set a sender address, turn on **Use SMTP mail server**, and enter an SMTP account (for example a Gmail app password, Brevo, Mailgun or Zoho). Use **Send test email** to check it.
+
+The link opens a page on your server where they choose a new password. Until mail is set up, resets don't arrive; you can still set a password for them under Collections → users.
+
+## Backups
+
+Nightly local backups are on by default (03:00, last 7 kept, in `pb_data/backups`), and you can download them from **Settings → Backups**. They protect against mistakes, not against losing the VM. To keep copies off the VM, use Oracle Object Storage (free tier):
+
+1. In the Oracle console, create a bucket (Storage → Buckets) and, under your user profile, a **Customer Secret Key**.
+2. In the dashboard, **Settings → Backups → Store backups in S3 storage**:
+   - Endpoint: `https://<namespace>.compat.objectstorage.<region>.oraclecloud.com` (your namespace is shown on the bucket page)
+   - Bucket: the bucket's name; Region: e.g. `ap-mumbai-1`
+   - Access key / Secret: the Customer Secret Key pair
+   - Turn on **Force path-style addressing**
+
 ## systemd behind a host-installed Caddy/nginx
 
 ```bash

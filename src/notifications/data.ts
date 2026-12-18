@@ -21,3 +21,12 @@ export function notificationData(r: ResponseLike): Record<string, unknown> {
   }
   return {};
 }
+
+/** "Cooked, walked 2 km\ntemple" → ["Cooked", "walked 2 km", "temple"] (at most 10, each up to 300 characters). */
+export function splitLogText(text: string): string[] {
+  return text
+    .split(/[,\n;]+/)
+    .map((t) => t.trim().replace(/\s+/g, ' ').slice(0, 300))
+    .filter(Boolean)
+    .slice(0, 10);
+}

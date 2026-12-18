@@ -9,6 +9,8 @@ import type { PlannedReminder } from '@/engine';
 export const CHANNEL_ID = 'reminders';
 export const QUIET_CHANNEL = 'quiet';
 export const REMINDER_CATEGORY = 'item-reminder';
+export const LOG_CATEGORY = 'log-nudge';
+export const LOG_ACTION = 'log';
 export const DONE_ACTION = 'done';
 export const SNOOZE_ACTION = 'snooze';
 export const SNOOZE_MINUTES = 15;
@@ -43,6 +45,15 @@ export function setupNotifications(): Promise<boolean> {
       await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY, [
         { identifier: DONE_ACTION, buttonTitle: '✓ Done', options: { opensAppToForeground: false } },
         { identifier: SNOOZE_ACTION, buttonTitle: `Snooze ${SNOOZE_MINUTES} min`, options: { opensAppToForeground: false } },
+      ]);
+      // The evening Log nudge: type what you did right in the notification.
+      await Notifications.setNotificationCategoryAsync(LOG_CATEGORY, [
+        {
+          identifier: LOG_ACTION,
+          buttonTitle: 'Log it',
+          textInput: { submitButtonTitle: 'Log', placeholder: 'Cooked, walked 2 km, temple…' },
+          options: { opensAppToForeground: false },
+        },
       ]);
       // Buttons pressed while the app is in the background or closed run in src/background.ts.
       await Notifications.registerTaskAsync(NOTIFICATION_TASK).catch(() => {});
@@ -87,8 +98,10 @@ export async function applyReminderPlan(plan: PlannedReminder[]) {
       identifier: id,
       content:
         r.kind === 'log'
-          ? { title: r.title, body: r.body, data: { open: 'log' } }
-          : { title: r.title, body: r.body, categoryIdentifier: REMINDER_CATEGORY, data: { itemId: r.itemId } },
+          ? { title: r.title, body: r.body, categoryIdentifier: LOG_CATEGORY, data: { open: 'log' } }
+          : r.kind === 'refill'
+            ? { title: r.title, body: r.body, data: { itemId: r.itemId.replace(/^refill-/, '') } }
+            : { title: r.title, body: r.body, categoryIdentifier: REMINDER_CATEGORY, data: { itemId: r.itemId } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: CHANNEL_ID },
     });
   }

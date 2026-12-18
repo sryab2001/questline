@@ -98,6 +98,11 @@ export const items = sqliteTable(
     color: text('color').notNull().default('blue'),
     /** Icon name; '' = the kind's default. */
     icon: text('icon').notNull().default(''),
+    /** Count items (meds): units left; null = stock not tracked. Each check uses `perCheck`. */
+    stock: real('stock'),
+    perCheck: real('per_check').notNull().default(1),
+    /** Remind to refill when about this many days are left. */
+    lowDays: integer('low_days').notNull().default(5),
     period: text('period', { enum: ['day', 'week'] })
       .notNull()
       .default('day'),

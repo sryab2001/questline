@@ -2,6 +2,7 @@
 // is met, so the app schedules one-off reminders for the next few days and replans
 // after every check, edit and app start.
 import { addDays, type DayKey, daysBetween } from './day';
+import { stockInfo } from './stock';
 import { type Check, type Item, minutesOf, scheduledOn, weekStart } from './tracker';
 
 export interface PlannedReminder {
@@ -9,8 +10,35 @@ export interface PlannedReminder {
   at: number;
   title: string;
   body: string;
-  /** 'log': the evening Log nudge (no Done/Snooze buttons; a tap opens the app). */
-  kind?: 'log';
+  /** 'log': the evening Log nudge (a text box to log from the notification). 'refill': no buttons. */
+  kind?: 'log' | 'refill';
+}
+
+/**
+ * Refill reminders for meds with stock tracked: once a day, at the first reminder time
+ * (or 10:00), on days when the units left would last `lowDays` or fewer days.
+ */
+export function refillReminders(item: Item, now: Date, horizonDays = 4): PlannedReminder[] {
+  const s = stockInfo(item);
+  if (!s || (!s.low && s.daysLeft !== null && s.daysLeft - horizonDays > (item.lowDays ?? 5))) return [];
+  const time = item.reminders.times?.[0] ? minutesOf(item.reminders.times[0]) : 10 * 60;
+  const out: PlannedReminder[] = [];
+  for (let i = 0; i < horizonDays; i++) {
+    const base = new Date(now);
+    base.setDate(base.getDate() + i);
+    const when = at(base, time).getTime();
+    if (when <= now.getTime()) continue;
+    const left = s.daysLeft === null ? null : Math.max(0, s.daysLeft - i);
+    if (left !== null && left > (item.lowDays ?? 5)) continue;
+    out.push({
+      itemId: `refill-${item.id}`,
+      at: when,
+      title: `Refill ${item.name}`,
+      body: s.out && i === 0 ? 'Out of stock.' : left !== null ? `About ${left} day${left === 1 ? '' : 's'} left. Time to get more.` : 'Running low.',
+      kind: 'refill',
+    });
+  }
+  return out;
 }
 
 /** The evening "anything else you did today?" nudge, for the next few days. */
@@ -85,6 +113,7 @@ export function planReminders({ items, checks, now, dayOf, horizonDays = 4, cap 
       continue;
     }
     if (item.kind !== 'count') continue;
+    out.push(...refillReminders(item, now, horizonDays));
     const r = item.reminders;
     const mine = checks.filter((c) => c.itemId === item.id);
     const progressOn = (day: DayKey) =>

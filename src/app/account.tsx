@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, View } from 'react-native';
 
 import { useTracker } from '@/data/tracker';
-import { NetworkError, PbError } from '@/sync/client';
+import { NetworkError, normalizeServerUrl, PbClient, PbError } from '@/sync/client';
 import { signIn, signUp } from '@/sync/engine';
 import { useSyncStatus } from '@/sync/status';
 import { useColors } from '@/theme';
@@ -36,10 +36,22 @@ export default function Account() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   const signup = mode === 'signup';
   const mismatch = signup && confirm.length > 0 && confirm !== password;
   const ready = url.trim() && /\S+@\S+\.\S+/.test(email.trim()) && password.length >= (signup ? 8 : 1) && (!signup || (confirm === password && code.trim().length >= 6));
+
+  const forgot = async () => {
+    setError(null);
+    setInfo(null);
+    try {
+      await new PbClient(normalizeServerUrl(url)).requestPasswordReset(email.trim().toLowerCase());
+      setInfo('If that email has an account, a reset link is on its way. Check your inbox and spam. (The server needs email set up; if nothing arrives, ask its owner.)');
+    } catch (e) {
+      setError(errorText(e, 'signup'));
+    }
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -89,6 +101,7 @@ export default function Account() {
             </>
           ) : null}
           {error ? <T color={c.danger}>{error}</T> : null}
+          {info ? <T variant="caption">{info}</T> : null}
           {busy ? (
             <View style={{ minHeight: 50, justifyContent: 'center' }}>
               <ActivityIndicator color={c.accent} />
@@ -96,6 +109,7 @@ export default function Account() {
           ) : (
             <Button label={signup ? 'Create account' : 'Sign in'} disabled={!ready} onPress={submit} />
           )}
+          {!signup ? <Button label="Forgot password?" variant="ghost" disabled={!url.trim() || !/\S+@\S+\.\S+/.test(email.trim())} onPress={forgot} /> : null}
         </Card>
         <T variant="caption" style={{ paddingHorizontal: 4 }}>
           {signup

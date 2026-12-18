@@ -5,7 +5,7 @@ import { Alert, Pressable, View } from 'react-native';
 
 import type { TrackedItem } from '@/data/tracker';
 import { check, undoLastCheck } from '@/db/actions';
-import { type DayKey, daysText, scheduledOn } from '@/engine';
+import { type DayKey, daysText, scheduledOn, stockInfo } from '@/engine';
 import { useColors } from '@/theme';
 import { IconBadge, Ring, T } from '@/ui';
 
@@ -115,12 +115,15 @@ export function ItemRow({ t, today, now }: { t: TrackedItem; today: DayKey; now:
     };
   } else {
     const multi = item.target > 1 || item.period === 'week';
+    const st = stockInfo(item);
+    const lowStock = st?.low ? st : null;
     detail = [
       item.note,
       multi ? `${s.progress} of ${item.target}${item.period === 'week' ? ' this week' : ''}` : s.goalMet ? 'Done' : '',
       s.lastAt && s.today ? clock(s.lastAt) : '',
       s.streaks.current > 1 ? `${s.streaks.current}-${s.streaks.unit} streak` : '',
       !due ? 'Not today' : '',
+      lowStock ? { text: lowStock.out ? 'Out of stock' : `${lowStock.daysLeft ?? 0} days of stock`, color: c.warn } : '',
     ];
     ring = {
       progress: s.progress / item.target,

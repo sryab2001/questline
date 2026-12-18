@@ -149,6 +149,10 @@ export interface ItemInput {
   period: Period;
   days: string;
   reminders: Reminders;
+  /** Count items: units left (null = not tracked), units per check, refill warning in days. */
+  stock?: number | null;
+  perCheck?: number;
+  lowDays?: number;
 }
 
 export async function saveItem(id: string | null, input: ItemInput) {
@@ -165,6 +169,9 @@ export async function saveItem(id: string | null, input: ItemInput) {
     period: input.kind === 'count' ? input.period : ('day' as const),
     days: input.kind === 'count' && input.period === 'day' ? input.days : 'daily',
     remindersJson: JSON.stringify(input.reminders),
+    stock: input.kind === 'count' && input.stock != null && Number.isFinite(input.stock) ? Math.max(0, Math.round(input.stock * 100) / 100) : null,
+    perCheck: Math.max(0.01, Math.round((input.perCheck ?? 1) * 100) / 100),
+    lowDays: Math.min(60, Math.max(1, Math.round(input.lowDays ?? 5))),
   };
   if (id) {
     await db.update(items).set({ ...values, ...touched() }).where(eq(items.id, id));
@@ -211,6 +218,24 @@ export type CheckRow = typeof checks.$inferSelect;
 /** One check, now (or at a given time, for a missed one). */
 export async function check(itemId: string, at = Date.now()) {
   await db.insert(checks).values({ id: uuidv7(), ...stamps(), itemId, at, day: await todayKey(new Date(at)), amount: 1 });
+  await consumeStock(itemId, -1);
+  effect();
+}
+
+/** Med stock: a check uses `perCheck` units, taking one back returns them. No-op when stock isn't tracked. */
+async function consumeStock(itemId: string, direction: 1 | -1) {
+  const [it] = await db.select({ stock: items.stock, perCheck: items.perCheck, kind: items.kind }).from(items).where(eq(items.id, itemId));
+  if (!it || it.kind !== 'count' || it.stock === null) return;
+  const next = Math.max(0, Math.round((it.stock + direction * it.perCheck) * 100) / 100);
+  await db.update(items).set({ stock: next, ...touched() }).where(eq(items.id, itemId));
+}
+
+/** Adds units after a refill (or sets the count when `set` is true). */
+export async function refill(itemId: string, amount: number, set = false) {
+  const [it] = await db.select({ stock: items.stock }).from(items).where(eq(items.id, itemId));
+  if (!it || !Number.isFinite(amount)) return;
+  const next = Math.max(0, Math.round((set ? amount : (it.stock ?? 0) + amount) * 100) / 100);
+  await db.update(items).set({ stock: next, ...touched() }).where(eq(items.id, itemId));
   effect();
 }
 
@@ -242,7 +267,9 @@ export async function undoLatestCheck(itemId: string) {
 }
 
 export async function deleteCheck(id: string) {
+  const [row] = await db.select({ itemId: checks.itemId, deletedAt: checks.deletedAt }).from(checks).where(eq(checks.id, id));
   await db.update(checks).set({ deletedAt: new Date(), ...touched() }).where(eq(checks.id, id));
+  if (row && !row.deletedAt) await consumeStock(row.itemId, 1);
   effect();
 }
 

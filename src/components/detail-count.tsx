@@ -7,10 +7,10 @@ import { Alert, Pressable, View } from 'react-native';
 
 import { TimeInput } from '@/components/time-input';
 import { type TrackedItem, useTracker } from '@/data/tracker';
-import { check, deleteCheck } from '@/db/actions';
-import { completion, hm, minutesOf, planReminders, scheduledOn, totalsByDay } from '@/engine';
+import { check, deleteCheck, refill } from '@/db/actions';
+import { completion, hm, minutesOf, planReminders, scheduledOn, stockInfo, stockText, totalsByDay } from '@/engine';
 import { useColors } from '@/theme';
-import { Button, Card, Divider, IconButton, Ring, Row, Section, Stat, T } from '@/ui';
+import { Button, Card, Divider, Field, IconButton, Ring, Row, Section, Stat, T } from '@/ui';
 
 import { Heatmap } from './charts';
 import { ago, clock, colorOf, fmtDay } from './item-look';
@@ -28,7 +28,8 @@ export function CountDetail({ t }: { t: TrackedItem }) {
   const unit = s.streaks.unit;
   const plural = (n: number) => `${n} ${unit}${n === 1 ? '' : 's'}`;
   const over = limit && s.today > item.target;
-  const next = !limit ? planReminders({ items: [item], checks: t.checks, now: data.now, dayOf: data.dayOf, horizonDays: 2, cap: 1 })[0] : undefined;
+  // The next check reminder (not a refill reminder).
+  const next = !limit ? planReminders({ items: [item], checks: t.checks, now: data.now, dayOf: data.dayOf, horizonDays: 2, cap: 50 }).filter((r) => !r.kind)[0] : undefined;
   const kept30 = completion(item, totals, today, 30);
 
   const onCheck = async () => {
@@ -73,6 +74,8 @@ export function CountDetail({ t }: { t: TrackedItem }) {
           sub={s.streaks.longest ? `${fmtDay(s.streaks.longest.from)} – ${fmtDay(s.streaks.longest.to, true)}` : '–'}
         />
       </View>
+
+      {stockInfo(item) ? <StockCard t={t} color={color} /> : null}
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
@@ -161,5 +164,51 @@ function TodayLog({ t, color }: { t: TrackedItem; color: string }) {
         </Pressable>
       )}
     </Section>
+  );
+}
+
+/** Units left, days they'll last, and a refill box. */
+function StockCard({ t, color }: { t: TrackedItem; color: string }) {
+  const c = useColors();
+  const info = stockInfo(t.item)!;
+  const [amount, setAmount] = useState('');
+  const n = Number(amount.replace(',', '.'));
+  const ok = amount.trim() !== '' && Number.isFinite(n) && n >= 0;
+  return (
+    <Card style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <MaterialCommunityIcons name="package-variant-closed" size={20} color={info.low ? c.warn : color} />
+        <T variant="heading" style={{ flex: 1 }}>
+          Stock
+        </T>
+        <T variant="label" color={info.low ? c.warn : undefined}>
+          {stockText(info)}
+        </T>
+      </View>
+      {info.low ? <T variant="caption" color={c.warn}>Running low: time to get more.</T> : null}
+      <Field value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="How many did you get?" accessibilityLabel="Refill amount" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button
+          label="Add to stock"
+          color={color}
+          style={{ flex: 1 }}
+          disabled={!ok}
+          onPress={async () => {
+            await refill(t.item.id, n);
+            setAmount('');
+          }}
+        />
+        <Button
+          label="Set to this"
+          variant="secondary"
+          style={{ flex: 1 }}
+          disabled={!ok}
+          onPress={async () => {
+            await refill(t.item.id, n, true);
+            setAmount('');
+          }}
+        />
+      </View>
+    </Card>
   );
 }

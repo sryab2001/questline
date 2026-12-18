@@ -11,6 +11,9 @@ import { AppState, useColorScheme, View } from 'react-native';
 import { TrackerProvider } from '@/data/tracker';
 import { ensureSettings } from '@/db/actions';
 import { db } from '@/db/client';
+import { registerPeriodicTask } from '@/background';
+import { checkFamilyAlerts } from '@/family/alerts';
+import { AppLock } from '@/lock/app-lock';
 import { handleNotificationResponse, notificationData, runEffects } from '@/effects';
 import { syncScreenTime } from '@/screen-time-sync';
 import { initSync, syncNow } from '@/sync/engine';
@@ -28,6 +31,7 @@ async function onForeground() {
   await syncScreenTime().catch(() => {});
   await runEffects();
   syncNow().catch(() => {});
+  checkFamilyAlerts().catch(() => {});
 }
 
 export default function RootLayout() {
@@ -52,6 +56,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!ready) return;
+    registerPeriodicTask();
     const app = AppState.addEventListener('change', (s) => {
       if (s === 'active') onForeground();
     });
@@ -62,6 +67,7 @@ export default function RootLayout() {
         const { itemId, open } = notificationData(r);
         // The evening Log nudge opens "Add to log".
         if (open === 'log') router.push('/entry');
+        else if (open === 'family') router.push('/family');
         else if (typeof itemId === 'string') router.push({ pathname: '/item/[id]', params: { id: itemId } });
       } else {
         handleNotificationResponse(r);
@@ -89,7 +95,9 @@ export default function RootLayout() {
   return (
     <TrackerProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }} />
+      <AppLock>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }} />
+      </AppLock>
     </TrackerProvider>
   );
 }

@@ -49,6 +49,11 @@ export default function EditItem() {
   const [limit, setLimit] = useState(ex?.kind === 'limit' ? ex.target : 180);
   const [remindAfter, setRemindAfter] = useState(ex?.kind === 'since' ? ex.target : 30);
   const [reviewAfter, setReviewAfter] = useState(ex?.kind === 'topics' ? ex.target : 0);
+  // Med stock: units left (as text, so it can be cleared), units per check, refill warning.
+  const [stockOn, setStockOn] = useState(ex?.stock != null);
+  const [stock, setStock] = useState(ex?.stock != null ? String(ex.stock) : '30');
+  const [perCheck, setPerCheck] = useState(ex?.perCheck ?? 1);
+  const [lowDays, setLowDays] = useState(ex?.lowDays ?? 5);
   const [aim, setAim] = useState<Aim>(ex?.aim ?? 'do');
   const [period, setPeriod] = useState<Period>(ex?.period ?? 'day');
   const [days, setDays] = useState<number[] | null>(ex ? weekdaysOf(ex.days) : null);
@@ -74,6 +79,9 @@ export default function EditItem() {
     target: kind === 'limit' ? limit : kind === 'since' ? (aim === 'do' ? remindAfter : 0) : kind === 'topics' ? reviewAfter : target,
     period,
     days: daysValue,
+    stock: kind === 'count' && stockOn && stock.trim() !== '' && Number.isFinite(Number(stock.replace(',', '.'))) ? Number(stock.replace(',', '.')) : null,
+    perCheck,
+    lowDays,
     reminders: (kind === 'since'
       ? { times: aim === 'do' && remindAfter > 0 ? [sinceTime] : [], every: null, after: null }
       : kind === 'count'
@@ -267,6 +275,20 @@ export default function EditItem() {
             <T variant="caption" style={{ paddingHorizontal: 4 }}>
               Reminders stop for the day once the goal is met. Each one has Done and Snooze buttons.
             </T>
+          </Section>
+
+          <Section title="Stock">
+            <Card>
+              <SwitchRow label="Track how many are left" hint="Each check uses some; get a reminder before it runs out." value={stockOn} onChange={setStockOn} />
+              {stockOn ? (
+                <>
+                  <Field label="Left now" value={stock} onChangeText={setStock} keyboardType="decimal-pad" placeholder="30" />
+                  <Stepper label="Used per check" value={perCheck} onChange={setPerCheck} min={1} max={50} />
+                  <Stepper label="Remind when" value={lowDays} onChange={setLowDays} min={1} max={30} suffix="days left" />
+                  <T variant="caption">The refill reminder comes at the first reminder time (or 10 AM), once a day.</T>
+                </>
+              ) : null}
+            </Card>
           </Section>
         </>
       ) : null}

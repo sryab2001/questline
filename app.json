@@ -67,6 +67,14 @@
             }
           ]
         }
+      ],
+      "expo-background-task",
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock Questline with Face ID."
+        }
       ]
     ],
     "experiments": {

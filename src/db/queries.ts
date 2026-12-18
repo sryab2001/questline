@@ -31,6 +31,9 @@ export function toItem(r: ItemRow): Item {
     reminders: parseReminders(r.remindersJson),
     startDay: r.startDay,
     archived: r.archived,
+    stock: r.stock,
+    perCheck: r.perCheck,
+    lowDays: r.lowDays,
   };
 }
 

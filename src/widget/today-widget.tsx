@@ -28,6 +28,13 @@ export interface WidgetRow {
   detail: string;
 }
 
+/** A one-tap log button: logs `text` on the Log page `listId`. */
+export interface WidgetChip {
+  listId: string;
+  text: string;
+  tagId: string;
+}
+
 /** Shown instead of a black box if building the widget ever fails. */
 export function WidgetError({ message }: { message: string }) {
   return (
@@ -41,9 +48,10 @@ export function WidgetError({ message }: { message: string }) {
 }
 
 /** Today's items on the home screen. Tap the circle to check one; tap anything else to open the app. */
-export function TodayWidget({ rows, height }: { rows: WidgetRow[]; height: number }) {
+export function TodayWidget({ rows, chips = [], height }: { rows: WidgetRow[]; chips?: WidgetChip[]; height: number }) {
   const done = rows.filter((r) => r.done).length;
-  const fit = Math.max(1, Math.floor((height - HEADER_HEIGHT - 20) / ROW_HEIGHT));
+  // The chip row takes one row's height when there's anything to log.
+  const fit = Math.max(1, Math.floor((height - HEADER_HEIGHT - 20) / ROW_HEIGHT) - (chips.length ? 1 : 0));
   const ordered = [...rows.filter((r) => !r.done), ...rows.filter((r) => r.done)];
   const shown = ordered.slice(0, rows.length > fit ? fit - 1 : fit);
   const hidden = rows.length - shown.length;
@@ -77,6 +85,20 @@ export function TodayWidget({ rows, height }: { rows: WidgetRow[]; height: numbe
         </FlexWidget>
       ))}
       {hidden > 0 ? <TextWidget text={`+${hidden} more`} style={{ fontSize: 11, color: C.muted }} /> : null}
+      {chips.length ? (
+        <FlexWidget style={{ width: 'match_parent', height: ROW_HEIGHT - 4, flexDirection: 'row', alignItems: 'center', flexGap: 6 }}>
+          {chips.map((ch) => (
+            <FlexWidget
+              key={ch.text}
+              clickAction="LOG"
+              clickActionData={{ listId: ch.listId, text: ch.text, tagId: ch.tagId }}
+              accessibilityLabel={`Log ${ch.text}`}
+              style={{ flex: 1, height: ROW_HEIGHT - 8, borderRadius: 14, backgroundColor: C.row, alignItems: 'center', justifyContent: 'center', paddingLeft: 6, paddingRight: 6 }}>
+              <TextWidget text={`+ ${ch.text}`} maxLines={1} truncate="END" style={{ fontSize: 11, color: C.text }} />
+            </FlexWidget>
+          ))}
+        </FlexWidget>
+      ) : null}
     </FlexWidget>
   );
 }

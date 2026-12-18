@@ -19,3 +19,12 @@ describe('notificationData', () => {
     expect(notificationData({})).toEqual({});
   });
 });
+
+describe('splitLogText', () => {
+  it('splits on commas, new lines and semicolons', async () => {
+    const { splitLogText } = await import('./data');
+    expect(splitLogText(' Cooked,  walked 2 km\ntemple;; ')).toEqual(['Cooked', 'walked 2 km', 'temple']);
+    expect(splitLogText('  ')).toEqual([]);
+    expect(splitLogText(Array.from({ length: 15 }, (_, i) => `t${i}`).join(','))).toHaveLength(10);
+  });
+});
