@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ItemRow } from '@/components/item-row';
 import { LogPage } from '@/components/log-page';
 import { useAutoSummary } from '@/data/summary';
+import { useSyncStatus } from '@/sync/status';
 import { type TrackerData, useTracker } from '@/data/tracker';
 import { readMeta, writeMeta } from '@/db/client';
 import { addStarterLists, addStarterLog, type ListRow } from '@/db/actions';
@@ -118,6 +119,7 @@ export default function Home() {
 
 function Welcome() {
   const c = useColors();
+  const signedIn = useSyncStatus().signedIn;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg, padding: 24, gap: 12 }}>
       <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
@@ -132,7 +134,16 @@ function Welcome() {
       <Button label="Start with Habits, Meds and Self care" onPress={addStarterLists} />
       <Button label="Just a log of what I do each day" variant="secondary" onPress={addStarterLog} />
       <Button label="Make my own lists" variant="ghost" onPress={() => router.push('/lists')} />
-      <Button label="Restore from my server" variant="ghost" onPress={() => router.push('/settings')} />
+      {signedIn ? (
+        <T variant="caption" style={{ textAlign: 'center' }}>
+          Signed in. Anything saved on your server appears here after the next sync.
+        </T>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button label="Sign in" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/account', params: { mode: 'signin' } })} />
+          <Button label="Create account" variant="secondary" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/account', params: { mode: 'signup' } })} />
+        </View>
+      )}
     </SafeAreaView>
   );
 }

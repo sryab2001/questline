@@ -18,7 +18,7 @@ Dashboard: http://127.0.0.1:8090/_/
 
 ## 2. Create your app account
 
-In the dashboard: **Collections → users → New record**, then enter your email and a password. This is the login you'll type into the app. Public sign-up is disabled, so accounts can only be made here.
+In the dashboard: **Collections → users → New record**, then enter your email and a password. This is the login you'll type into the app. Public sign-up is disabled, so accounts are made here, or in the app with an invite code (see `deploy/README.md`).
 
 ## 3. Tailscale
 

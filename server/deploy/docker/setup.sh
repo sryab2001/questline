@@ -124,6 +124,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
 # Weekly AI summary (https://console.groq.com/keys). Leave empty to turn it off.
 GROQ_API_KEY=
 # GROQ_MODEL=llama-3.3-70b-versatile
+#
+# Invite codes for signing up in the app, comma-separated, at least 6 characters each.
+# Empty: nobody can sign up (create accounts in the dashboard instead).
+QUESTLINE_INVITE_CODES=
 EOF_ENV
   chmod 600 "$ENV_FILE"
   echo "==> Created $ENV_FILE (add GROQ_API_KEY there to turn on the weekly AI summary)"

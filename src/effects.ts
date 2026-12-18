@@ -8,6 +8,7 @@ import { db } from '@/db/client';
 import { loadRecent, toItem } from '@/db/queries';
 import { entries, lists } from '@/db/schema';
 import { dayKey, planLogNudges, planReminders } from '@/engine';
+import { notificationData } from '@/notifications/data';
 import { applyReminderPlan, claimResponse, DONE_ACTION, QUIET_CHANNEL, SNOOZE_ACTION, snooze } from '@/notifications';
 import { getSession, syncNow } from '@/sync/engine';
 import { refreshWidget } from '@/widget/refresh';
@@ -55,19 +56,25 @@ export async function handleNotificationResponse(r: Notifications.NotificationRe
   const id = r.notification.request.identifier;
   const action = r.actionIdentifier;
   if (action !== DONE_ACTION && action !== SNOOZE_ACTION) return;
-  if (!claimResponse(id, action)) return;
-  const itemId = String(r.notification.request.content.data?.itemId ?? '');
-  await Notifications.dismissNotificationAsync(id).catch(() => {});
+  const itemId = String(notificationData(r).itemId ?? '');
+  // Without an item there's nothing to do; leave the notification up rather than lose it.
   if (!itemId) return;
+  if (!claimResponse(id, action)) return;
+  const title = r.notification.request.content.title ?? 'Reminder';
+  const body = r.notification.request.content.body ?? '';
   if (action === SNOOZE_ACTION) {
-    await snooze(itemId, r.notification.request.content.title ?? 'Reminder', r.notification.request.content.body ?? '');
+    await snooze(itemId, title, body);
+    await Notifications.dismissNotificationAsync(id).catch(() => {});
     return;
   }
   await check(itemId);
+  await Notifications.dismissNotificationAsync(id).catch(() => {});
   // The headless task may end before the debounce fires: run the effects now.
-  await runEffects();
+  await runEffects().catch(() => {});
   await Notifications.scheduleNotificationAsync({
-    content: { title: `✓ ${r.notification.request.content.title ?? 'Done'}`, body: 'Checked off.' },
+    content: { title: `✓ ${title}`, body: 'Checked off.' },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: QUIET_CHANNEL },
   }).catch(() => {});
 }
+
+export { notificationData };

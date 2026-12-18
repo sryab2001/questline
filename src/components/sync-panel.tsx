@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 
@@ -98,6 +99,7 @@ export function SyncPanel() {
       ) : (
         <Button label="Connect" disabled={!url.trim() || !email.trim() || !password} onPress={connect} />
       )}
+      <Button label="Create an account (invite code)" variant="ghost" onPress={() => router.push({ pathname: '/account', params: { mode: 'signup' } })} />
     </Card>
     </Section>
   );

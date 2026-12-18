@@ -32,8 +32,10 @@ export interface AuthResult {
 
 const TIMEOUT_MS = 15_000;
 
+/** Trims, drops trailing slashes, and assumes https:// when no scheme is typed. */
 export function normalizeServerUrl(url: string) {
-  return url.trim().replace(/\/+$/, '');
+  const u = url.trim().replace(/\/+$/, '');
+  return u && !/^https?:\/\//i.test(u) ? `https://${u}` : u;
 }
 
 export class PbClient {
@@ -74,6 +76,11 @@ export class PbClient {
       throw new PbError(res.status, data?.data ?? data, data?.message ?? `HTTP ${res.status}`);
     }
     return data as T;
+  }
+
+  /** Invite-code sign-up (server route in pb_hooks/questline_signup.pb.js). */
+  signUp(email: string, password: string, code: string) {
+    return this.request<{ ok: true }>('POST', '/api/questline/signup', { email, password, code });
   }
 
   authWithPassword(identity: string, password: string) {

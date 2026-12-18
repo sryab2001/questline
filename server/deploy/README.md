@@ -56,6 +56,16 @@ Ports 80/443 are already open for Caddy, so there's nothing to change in Oracle'
 | Restart | `docker restart questline` |
 | Upgrade | unpack the newer package, run `sudo bash ./docker/setup.sh questline.yourdomain.com` again |
 
+## Letting others sign up (invite codes)
+
+Public sign-up is off. To let family or friends create accounts from the app, add one or more invite codes (comma-separated, at least 6 characters each) to `/opt/questline/questline.env`:
+
+```
+QUESTLINE_INVITE_CODES=pick-a-long-code
+```
+
+Then apply it with `cd ~/questline-server/docker && sudo docker compose up -d`. In the app: **Create account**, with the server address, email, password and the code. Leave it empty to turn sign-up off; you can still create accounts in the dashboard. Sign-up attempts are limited to 5 per 10 minutes per IP address.
+
 ## systemd behind a host-installed Caddy/nginx
 
 ```bash

@@ -11,7 +11,7 @@ import { AppState, useColorScheme, View } from 'react-native';
 import { TrackerProvider } from '@/data/tracker';
 import { ensureSettings } from '@/db/actions';
 import { db } from '@/db/client';
-import { handleNotificationResponse, runEffects } from '@/effects';
+import { handleNotificationResponse, notificationData, runEffects } from '@/effects';
 import { syncScreenTime } from '@/screen-time-sync';
 import { initSync, syncNow } from '@/sync/engine';
 import { useColors } from '@/theme';
@@ -59,7 +59,7 @@ export default function RootLayout() {
     // Notification buttons pressed while the app is open; a plain tap opens the item.
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       if (r.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
-        const { itemId, open } = r.notification.request.content.data ?? {};
+        const { itemId, open } = notificationData(r);
         // The evening Log nudge opens "Add to log".
         if (open === 'log') router.push('/entry');
         else if (typeof itemId === 'string') router.push({ pathname: '/item/[id]', params: { id: itemId } });

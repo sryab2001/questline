@@ -57,6 +57,13 @@ export async function signIn(serverUrl: string, email: string, password: string)
   return syncNow();
 }
 
+/** Creates an account with an invite code, then signs in to it. */
+export async function signUp(serverUrl: string, email: string, password: string, code: string) {
+  const url = normalizeServerUrl(serverUrl);
+  await new PbClient(url).signUp(email.trim(), password, code.trim());
+  return signIn(url, email, password);
+}
+
 /** Loads the saved session into the status store at startup. */
 export async function initSync() {
   const s = await getSession();
