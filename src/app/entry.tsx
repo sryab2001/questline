@@ -49,7 +49,8 @@ function Editor({ data, existing, listId }: { data: TrackerData; existing?: Entr
   const n = Number(amount.replace(',', '.'));
   const at = atOf(day, time);
   const future = at > data.now.getTime() + 60_000;
-  const ok = text.trim().length > 0 && !future && (!amount.trim() || Number.isFinite(n));
+  // No Log page (e.g. a stale evening nudge after the page was deleted): nowhere to save.
+  const ok = !!listId && text.trim().length > 0 && !future && (!amount.trim() || Number.isFinite(n));
 
   const save = async () => {
     const input = { text, tagId, amount: amount.trim() ? n : null, unit, note, at };
@@ -60,6 +61,11 @@ function Editor({ data, existing, listId }: { data: TrackerData; existing?: Entr
 
   return (
     <Screen title={existing ? 'Edit entry' : 'Add to log'} back="Log">
+      {!listId ? (
+        <T variant="caption" color={c.danger}>
+          There&apos;s no Log page to add this to. Add one in Settings → Lists and order.
+        </T>
+      ) : null}
       <Card>
         <Field label="What did you do?" value={text} onChangeText={setText} placeholder="Cooked lunch, walked, called Amma…" maxLength={300} autoFocus={!existing} />
       </Card>
